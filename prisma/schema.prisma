@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  AGENT
+  REQUESTER
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model User {
+  id          String       @id @default(cuid())
+  email       String       @unique
+  name        String
+  createdAt   DateTime     @default(now())
+  memberships Membership[]
+  reported    Ticket[]     @relation("Reporter")
+  assigned    Ticket[]     @relation("Assignee")
+  comments    Comment[]
+  activities  Activity[]
+}
+
+model Workspace {
+  id          String       @id @default(cuid())
+  name        String
+  slug        String       @unique
+  createdAt   DateTime     @default(now())
+  memberships Membership[]
+  tickets     Ticket[]
+  labels      Label[]
+}
+
+model Membership {
+  id          String    @id @default(cuid())
+  role        Role      @default(REQUESTER)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+
+  @@unique([userId, workspaceId])
+}
+
+model Ticket {
+  id          String         @id @default(cuid())
+  number      Int
+  title       String
+  description String         @default("")
+  status      TicketStatus   @default(OPEN)
+  priority    TicketPriority @default(MEDIUM)
+  dueAt       DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+  reporter    User           @relation("Reporter", fields: [reporterId], references: [id])
+  reporterId  String
+  assignee    User?          @relation("Assignee", fields: [assigneeId], references: [id])
+  assigneeId  String?
+  labels      Label[]
+  comments    Comment[]
+  activities  Activity[]
+
+  @@unique([workspaceId, number])
+  @@index([workspaceId, status])
+}
+
+model Label {
+  id          String    @id @default(cuid())
+  name        String
+  color       String    @default("#64748b")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+  tickets     Ticket[]
+
+  @@unique([workspaceId, name])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  body      String
+  createdAt DateTime @default(now())
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  authorId  String
+}
+
+/// Append-only audit trail of everything that happens to a ticket.
+model Activity {
+  id        String   @id @default(cuid())
+  type      String
+  data      Json?
+  createdAt DateTime @default(now())
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId  String
+  actor     User     @relation(fields: [actorId], references: [id])
+  actorId   String
+}

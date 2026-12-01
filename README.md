@@ -1,36 +1,68 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Triago
 
-## Getting Started
+**Open-source, self-hostable ticketing with AI-assisted triage.**
 
-First, run the development server:
+Triago is a lightweight help desk and issue tracker for small teams. It's simple to run on your own server, and it's built to let AI handle the tedious parts of triage: sorting new tickets, suggesting priority and spotting duplicates.
+
+> 🚧 Early development. See the [roadmap](#roadmap) and feel free to pick up an issue.
+
+## Features
+
+- Workspaces with roles (admin, agent, requester)
+- Tickets with per-workspace numbers, status, priority, labels and assignees
+- Comments and an append-only activity log
+- Status filters
+- One-command Postgres via Docker Compose
+
+## Tech stack
+
+Next.js (App Router, Server Actions) · TypeScript · PostgreSQL · Prisma · Tailwind CSS · Zod
+
+## Getting started
+
+Prerequisites: Node.js 20+ and Docker.
 
 ```bash
+git clone https://github.com/Arkabrata/triago.git
+cd triago
+cp .env.example .env
+npm install
+npm run db:up        # start Postgres
+npm run db:migrate   # create tables
+npm run db:seed      # demo workspace, users and tickets
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Script | What it does |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm run lint` / `npm run typecheck` | Static checks |
+| `npm run db:up` | Start Postgres in Docker |
+| `npm run db:migrate` | Apply Prisma migrations |
+| `npm run db:seed` | Load demo data |
+| `npm run db:studio` | Browse the database |
 
-## Learn More
+## Roadmap
 
-To learn more about Next.js, take a look at the following resources:
+- [x] Ticket CRUD, comments, activity log
+- [ ] Authentication (Auth.js) and workspace invites
+- [ ] Assignment, labels and due dates in the UI
+- [ ] Kanban board view
+- [ ] Full-text search
+- [ ] SLA timers and breach alerts
+- [ ] Email-to-ticket and outgoing webhooks
+- [ ] **AI triage:** auto-categorise, suggest priority, detect duplicates, draft replies
+- [ ] Production Dockerfile and a one-click deploy option
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Contributing
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Deploy on Vercel
+## License
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[MIT](LICENSE)
