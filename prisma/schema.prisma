@@ -151,6 +151,7 @@ enum IntegrationType {
   TEAMS
   WEBHOOK
   ZOOM
+  ANTHROPIC
 }
 
 /// A workspace connector. `secretConfig` is AES-256-GCM encrypted JSON.

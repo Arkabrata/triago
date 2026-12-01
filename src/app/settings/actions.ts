@@ -13,6 +13,10 @@ import { sendWebhook } from "@/lib/integrations/webhook";
 import type { TicketEvent } from "@/lib/events";
 import { appUrl } from "@/lib/app-url";
 import type { IntegrationType } from "@/generated/prisma/client";
+import { DEMO_MODE, isSharedDemoWorkspace } from "@/lib/demo";
+import Anthropic from "@anthropic-ai/sdk";
+
+const DEMO_BLOCKED = "Connectors are turned off on the public demo. Self-host Triago to use them.";
 
 export type SettingsState = { error?: string; ok?: string; token?: string };
 
@@ -34,6 +38,7 @@ export async function revokeToken(id: string) {
 
 export async function saveConnector(type: IntegrationType, _prev: SettingsState, formData: FormData): Promise<SettingsState> {
   const ctx = await requireAdmin();
+  if (DEMO_MODE) return { error: DEMO_BLOCKED };
   try {
     if (type === "SLACK") {
       await saveIntegration(ctx.workspace.id, "SLACK", { webhookUrl: assertSafeUrl(field(formData, "url"), SLACK_HOSTS) });
@@ -67,6 +72,7 @@ export async function removeConnector(type: IntegrationType) {
 
 export async function testConnector(type: IntegrationType, _prev: SettingsState): Promise<SettingsState> {
   const ctx = await requireAdmin();
+  if (DEMO_MODE) return { error: DEMO_BLOCKED };
   const event: TicketEvent = {
     type: "ticket.updated",
     workspaceId: ctx.workspace.id,
@@ -97,5 +103,34 @@ export async function setAiTriage(formData: FormData) {
     where: { id: ctx.workspace.id },
     data: { aiTriageEnabled: formData.get("enabled") === "on" },
   });
+  revalidatePath("/settings");
+}
+
+/** Saves the workspace's own Anthropic API key after checking it works. */
+export async function saveAnthropicKey(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
+  const ctx = await requireAdmin();
+  if (isSharedDemoWorkspace(ctx.workspace)) {
+    return { error: "The shared demo workspace can't hold API keys. Sign up to get your own workspace, then add your key there." };
+  }
+  const apiKey = field(formData, "apiKey");
+  if (!apiKey.startsWith("sk-ant-")) return { error: "That doesn't look like an Anthropic API key (it should start with sk-ant-)." };
+
+  try {
+    // A cheap authenticated call to confirm the key is valid before saving it.
+    await new Anthropic({ apiKey, maxRetries: 0, timeout: 10_000 }).models.list({ limit: 1 });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) return { error: "Anthropic rejected that key. Check it and try again." };
+    if (e instanceof Anthropic.PermissionDeniedError) return { error: "That key doesn't have permission to use the API." };
+    return { error: `Couldn't verify the key: ${errorText(e)}` };
+  }
+
+  await saveIntegration(ctx.workspace.id, "ANTHROPIC", { apiKey });
+  revalidatePath("/settings");
+  return { ok: "Key saved. New tickets will now be triaged by Claude." };
+}
+
+export async function removeAnthropicKey() {
+  const ctx = await requireAdmin();
+  await db.integration.deleteMany({ where: { workspaceId: ctx.workspace.id, type: "ANTHROPIC" } });
   revalidatePath("/settings");
 }

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { getCurrentContext } from "@/lib/session";
 import * as tickets from "@/lib/ticket-service";
-import { getIntegration } from "@/lib/integrations";
+import { getAnthropicKey, getIntegration } from "@/lib/integrations";
 import { createZoomMeeting } from "@/lib/integrations/zoom";
 
 export type FormState = { error?: string };
@@ -84,7 +84,7 @@ export async function startZoomMeeting(number: number, _prev: FormState): Promis
 
 export async function rerunTriage(number: number) {
   const ctx = await getCurrentContext();
-  if (!process.env.ANTHROPIC_API_KEY) return;
+  if (!(await getAnthropicKey(ctx.workspace.id))) return;
   const ticket = await tickets.findTicket(ctx, number);
   const { triageTicket } = await import("@/lib/ai/triage");
   after(() => triageTicket(ticket.id).catch((e) => console.error("[triago] AI triage failed:", e)));

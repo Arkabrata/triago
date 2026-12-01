@@ -58,7 +58,7 @@ When a ticket is created, Triago runs a short agent loop with Claude ([src/lib/a
 3. It calls `submit_triage` with a structured decision: priority, labels, assignee, duplicate, summary and suggested reply.
 4. Triago **validates** the decision before applying it. Unknown labels are dropped, only real agents can be assigned, a ticket that already has an assignee is never reassigned, and a duplicate must be a real ticket. The change is recorded in the activity log as made by "Triago AI".
 
-The workflow uses the Anthropic SDK's tool runner with `claude-opus-5-5` at low effort, with server-side fallback if a request is refused. You can turn it off per workspace in **Settings**.
+The workflow uses the Anthropic SDK's tool runner with `claude-opus-5-5` at low effort, with server-side fallback if a request is refused. **Bring your own key:** each workspace admin can paste an Anthropic API key in **Settings**. It's checked against the API, stored encrypted and used only for that workspace. Otherwise the server-wide `ANTHROPIC_API_KEY` is used, if set. You can turn triage off per workspace.
 
 ## Getting started
 
@@ -89,8 +89,10 @@ All settings are environment variables. See [.env.example](.env.example).
 | `AUTH_SECRET` | yes | Signs sessions and encrypts connector secrets |
 | `APP_URL` | recommended | Public URL, used in links sent to Slack and Teams and in the MCP setup steps |
 | `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | optional | Turn on Sign in with GitHub |
-| `ANTHROPIC_API_KEY` | optional | Turns on the AI triage workflow |
+| `ANTHROPIC_API_KEY` | optional | Server-wide key for AI triage. Workspaces can also bring their own key in Settings |
 | `TRIAGO_AI_MODEL` | optional | Overrides the triage model (default `claude-opus-5-5`) |
+| `DEMO_MODE` | optional | `true` for a public demo: blocks outbound connectors, keeps API keys out of the shared demo workspace, shows the demo login |
+| `CRON_SECRET` | demo only | Protects the nightly demo reset at `/api/cron/reset` (scheduled in `vercel.json`) |
 
 ### Sign in with GitHub
 

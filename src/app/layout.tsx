@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { auth } from "@/auth";
 import { logout } from "./auth-actions";
+import { DEMO_MODE } from "@/lib/demo";
+import { getSessionUser } from "@/lib/session";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,12 +11,19 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const session = await auth();
-  const user = session?.user;
+  const user = await getSessionUser();
 
   return (
     <html lang="en">
       <body className="antialiased">
+        {DEMO_MODE && (
+          <div className="bg-indigo-600 px-4 py-1.5 text-center text-xs text-white">
+            Public demo · data resets every night ·{" "}
+            <a href="https://github.com/Arkabrata/triago" className="underline">
+              Star or self-host Triago on GitHub
+            </a>
+          </div>
+        )}
         <header className="border-b border-black/10 dark:border-white/10">
           <nav className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
             <Link href={user ? "/tickets" : "/login"} className="flex items-center gap-2 font-semibold tracking-tight">

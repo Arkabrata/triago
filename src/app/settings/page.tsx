@@ -5,7 +5,10 @@ import { decryptJson } from "@/lib/crypto";
 import { githubEnabled } from "@/auth";
 import { IntegrationLogo, type LogoId } from "@/components/integration-logo";
 import type { IntegrationType } from "@/generated/prisma/client";
+import { DEMO_MODE, isSharedDemoWorkspace } from "@/lib/demo";
 import {
+  removeAnthropicKey,
+  saveAnthropicKey,
   createToken,
   removeConnector,
   revokeToken,
@@ -13,7 +16,7 @@ import {
   setAiTriage,
   testConnector,
 } from "./actions";
-import { ConnectorForm, CopyField, TokenCreator } from "./forms";
+import { AnthropicKeyForm, ConnectorForm, CopyField, TokenCreator } from "./forms";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +84,9 @@ export default async function SettingsPage() {
   const webhook = byType.get("WEBHOOK");
   const webhookSecret = webhook && isAdmin ? decryptJson<{ secret: string }>(webhook.secretConfig).secret : null;
   const mcpUrl = appUrl("/api/mcp");
-  const aiKey = Boolean(process.env.ANTHROPIC_API_KEY);
+  const ownKey = byType.get("ANTHROPIC");
+  const serverKey = Boolean(process.env.ANTHROPIC_API_KEY);
+  const sharedDemo = isSharedDemoWorkspace(ctx.workspace);
 
   return (
     <div className="space-y-10">
@@ -155,6 +160,12 @@ export default async function SettingsPage() {
           <p className="text-sm opacity-70">
             {isAdmin ? "Send ticket activity to your team's tools." : "Only workspace admins can change connectors."}
           </p>
+          {DEMO_MODE && (
+            <p className="mt-2 rounded-md bg-amber-500/10 p-2 text-sm text-amber-800 dark:text-amber-300">
+              Connectors are turned off on this public demo, so strangers can&apos;t make the server send requests to other
+              sites. Self-host Triago to use Slack, Teams, Zoom and webhooks.
+            </p>
+          )}
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           {CONNECTORS.map((c) => {
@@ -225,11 +236,34 @@ export default async function SettingsPage() {
               </p>
             </div>
           </div>
-          {!aiKey && (
-            <p className="text-sm text-amber-700 dark:text-amber-400">
-              Set <code>ANTHROPIC_API_KEY</code> on the server to turn this on.
+          <div className="space-y-2 border-t border-black/10 pt-3 dark:border-white/10">
+            <p className="text-sm font-medium">Anthropic API key</p>
+            <p className="text-xs opacity-70">
+              {ownKey
+                ? "This workspace uses its own key. It's stored encrypted and never shown again."
+                : serverKey
+                  ? "Using the server's key. Add your own to bill this workspace's triage to you."
+                  : "Bring your own key to turn triage on. Get one at platform.claude.com. Each triage is one short Claude request on your account."}
+              {DEMO_MODE && " On this demo, saved keys are deleted at the nightly reset."}
             </p>
-          )}
+            {sharedDemo ? (
+              <p className="text-sm text-amber-700 dark:text-amber-400">
+                The shared demo workspace can&apos;t hold API keys, because everyone signed in as the demo admin would
+                spend it. <a href="/signup" className="underline">Sign up</a> for your own workspace and add your key there.
+              </p>
+            ) : (
+              isAdmin && (
+                <>
+                  <AnthropicKeyForm action={saveAnthropicKey} hasKey={Boolean(ownKey)} />
+                  {ownKey && (
+                    <form action={removeAnthropicKey}>
+                      <button className="text-sm text-red-600">Remove key</button>
+                    </form>
+                  )}
+                </>
+              )
+            )}
+          </div>
           {isAdmin && (
             <form action={setAiTriage} className="flex items-center gap-3">
               <label className="flex items-center gap-2 text-sm">

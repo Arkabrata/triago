@@ -3,6 +3,7 @@ import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { db } from "../db";
 import { applyTriage } from "../ticket-service";
+import { getAnthropicKey } from "../integrations";
 import { PRIORITIES } from "../tickets";
 
 const MODEL = process.env.TRIAGO_AI_MODEL ?? "claude-opus-5-5";
@@ -36,6 +37,8 @@ export async function triageTicket(ticketId: string) {
   });
   if (!ticket) return;
   const { workspace } = ticket;
+  const apiKey = await getAnthropicKey(workspace.id);
+  if (!apiKey) return;
 
   const searchTickets = betaZodTool({
     name: "search_tickets",
@@ -88,7 +91,7 @@ export async function triageTicket(ticketId: string) {
     `Agents: ${workspace.memberships.map((m) => `${m.user.name} <${m.user.email}>`).join("; ") || "(none)"}`,
   ].join("\n");
 
-  const client = new Anthropic();
+  const client = new Anthropic({ apiKey });
   const final = await client.beta.messages.toolRunner({
     model: MODEL,
     max_tokens: 16000,

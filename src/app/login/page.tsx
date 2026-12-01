@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
-import { auth, githubEnabled } from "@/auth";
+import { githubEnabled } from "@/auth";
+import { getSessionUser } from "@/lib/session";
 import { AuthForm } from "@/components/auth-form";
+import { DEMO_LOGIN, DEMO_MODE } from "@/lib/demo";
 import { login, loginWithGitHub } from "../auth-actions";
 
 const ERRORS: Record<string, string> = {
@@ -10,13 +12,14 @@ const ERRORS: Record<string, string> = {
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  if ((await auth())?.user) redirect("/tickets");
+  if (await getSessionUser()) redirect("/tickets");
   const { error } = await searchParams;
   return (
     <AuthForm
       mode="login"
       action={login}
       githubAction={githubEnabled ? loginWithGitHub : undefined}
+      demoLogin={DEMO_MODE ? DEMO_LOGIN : undefined}
       initialError={error ? (ERRORS[error] ?? "Sign-in failed. Please try again.") : undefined}
     />
   );

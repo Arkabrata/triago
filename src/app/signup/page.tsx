@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { auth, githubEnabled } from "@/auth";
+import { githubEnabled } from "@/auth";
+import { getSessionUser } from "@/lib/session";
 import { AuthForm } from "@/components/auth-form";
 import { signup, loginWithGitHub } from "../auth-actions";
 
@@ -10,7 +11,7 @@ const ERRORS: Record<string, string> = {
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  if ((await auth())?.user) redirect("/tickets");
+  if (await getSessionUser()) redirect("/tickets");
   const { error } = await searchParams;
   return (
     <AuthForm

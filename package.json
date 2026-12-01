@@ -12,7 +12,8 @@
     "db:up": "docker compose up -d db",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "vercel-build": "prisma migrate deploy && next build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "~1.9.0",

@@ -12,7 +12,18 @@ export type IntegrationConfigs = {
   TEAMS: { webhookUrl: string };
   WEBHOOK: { url: string; secret: string };
   ZOOM: ZoomConfig;
+  ANTHROPIC: { apiKey: string };
 };
+
+/**
+ * The Anthropic key used for this workspace's AI triage: the workspace's own
+ * key (added in Settings) first, then the server-wide ANTHROPIC_API_KEY.
+ */
+export async function getAnthropicKey(workspaceId: string): Promise<string | null> {
+  const own = await getIntegration(workspaceId, "ANTHROPIC");
+  if (own?.enabled && own.config.apiKey) return own.config.apiKey;
+  return process.env.ANTHROPIC_API_KEY || null;
+}
 
 export async function getIntegration<T extends IntegrationType>(workspaceId: string, type: T) {
   const row = await db.integration.findUnique({ where: { workspaceId_type: { workspaceId, type } } });

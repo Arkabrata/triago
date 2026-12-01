@@ -11,15 +11,24 @@ type Props = {
   action: (prev: AuthFormState, formData: FormData) => Promise<AuthFormState>;
   githubAction?: () => Promise<void>;
   initialError?: string;
+  demoLogin?: { email: string; password: string };
 };
 
-export function AuthForm({ mode, action, githubAction, initialError }: Props) {
+export function AuthForm({ mode, action, githubAction, initialError, demoLogin }: Props) {
   const [state, formAction, pending] = useActionState(action, { error: initialError });
   const isSignup = mode === "signup";
 
   return (
     <div className="mx-auto max-w-sm space-y-6 pt-8">
       <h1 className="text-2xl font-semibold">{isSignup ? "Create your account" : "Sign in to Triago"}</h1>
+      {demoLogin && !isSignup && (
+        <div className="rounded-md border border-indigo-500/30 bg-indigo-500/10 p-3 text-sm">
+          <p className="font-medium">Try the demo</p>
+          <p className="opacity-80">
+            Email <code>{demoLogin.email}</code> · Password <code>{demoLogin.password}</code>
+          </p>
+        </div>
+      )}
       {githubAction && (
         <>
           <form action={githubAction}>

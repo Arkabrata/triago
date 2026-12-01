@@ -5,6 +5,7 @@ import { PRIORITIES, STATUSES, statusLabel } from "@/lib/tickets";
 import { PriorityBadge, StatusBadge } from "@/components/badges";
 import { ActionForm } from "@/components/action-form";
 import { IntegrationLogo } from "@/components/integration-logo";
+import { getAnthropicKey } from "@/lib/integrations";
 import { addComment, attachMeeting, rerunTriage, startZoomMeeting, updateTicket } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
     db.integration.findUnique({ where: { workspaceId_type: { workspaceId: workspace.id, type: "ZOOM" } } }),
   ]);
   if (!ticket) notFound();
-  const aiAvailable = Boolean(process.env.ANTHROPIC_API_KEY) && workspace.aiTriageEnabled;
+  const aiAvailable = workspace.aiTriageEnabled && Boolean(await getAnthropicKey(workspace.id));
 
   return (
     <div className="grid gap-8 md:grid-cols-[1fr_260px]">
@@ -88,6 +89,12 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
               <p className="text-sm opacity-70">Triage is running or hasn&apos;t run yet. Refresh in a few seconds.</p>
             )}
           </section>
+        )}
+
+        {!ticket.aiTriagedAt && !aiAvailable && (
+          <p className="text-sm opacity-70">
+            Want Claude to triage tickets? <a href="/settings" className="underline">Add your Anthropic API key in Settings</a>.
+          </p>
         )}
 
         <section className="space-y-4">

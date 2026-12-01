@@ -29,3 +29,14 @@ export async function requireAdmin(): Promise<ActorContext> {
   if (ctx.role !== "ADMIN") redirect("/tickets");
   return ctx;
 }
+
+/**
+ * The signed-in user if their session is still valid in the database, else null.
+ * A session can outlive its user (e.g. after the nightly demo reset), so pages
+ * that redirect signed-in users away must check this rather than the cookie alone.
+ */
+export async function getSessionUser() {
+  const userId = (await auth())?.user?.id;
+  if (!userId) return null;
+  return db.user.findFirst({ where: { id: userId, memberships: { some: {} } } });
+}

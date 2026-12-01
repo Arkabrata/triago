@@ -4,7 +4,7 @@ import { db } from "./db";
 import { appUrl } from "./app-url";
 import type { ActorContext } from "./context";
 import type { TicketEvent, TicketEventType } from "./events";
-import { notify } from "./integrations";
+import { getAnthropicKey, notify } from "./integrations";
 import { PRIORITIES, STATUSES, statusLabel } from "./tickets";
 import type { Ticket } from "@/generated/prisma/client";
 
@@ -79,7 +79,7 @@ export async function createTicket(ctx: ActorContext, raw: z.input<typeof create
 
   emit("ticket.created", ticket, ctx.user.name, `New ${ticket.priority.toLowerCase()} priority ticket`);
 
-  if (ctx.workspace.aiTriageEnabled && process.env.ANTHROPIC_API_KEY) {
+  if (ctx.workspace.aiTriageEnabled && (await getAnthropicKey(ctx.workspace.id))) {
     // Imported lazily so the Anthropic SDK only loads when triage is on.
     after(async () => {
       const { triageTicket } = await import("./ai/triage");

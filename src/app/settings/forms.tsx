@@ -98,3 +98,24 @@ export function ConnectorForm({
     </div>
   );
 }
+
+export function AnthropicKeyForm({ action, hasKey }: { action: Action; hasKey: boolean }) {
+  const [state, formAction, pending] = useActionState(action, {});
+  return (
+    <div className="space-y-2">
+      <form action={formAction} className="flex gap-2">
+        <input
+          name="apiKey"
+          type="password"
+          required
+          autoComplete="off"
+          placeholder={hasKey ? "•••••••• saved. Paste a new key to replace it" : "sk-ant-…"}
+          aria-label="Anthropic API key"
+          className={input}
+        />
+        <button disabled={pending} className={primary}>{pending ? "Checking…" : "Save key"}</button>
+      </form>
+      <Feedback state={state} />
+    </div>
+  );
+}
