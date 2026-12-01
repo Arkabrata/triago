@@ -48,57 +48,42 @@ Most helpdesks are either heavy enterprise suites or bare issue trackers. **Tria
 
 ## ✨ Features
 
-<table>
-  <tr>
-    <td width="55%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ticket-dark.png"><img src="docs/screenshots/ticket-light.png" alt="A ticket with SLA, time tracking, blocked state and AI triage"></picture></td>
-    <td valign="top">
-      <h3>Tickets that keep their promises</h3>
-      <ul>
-        <li>Categories with <b>SLA hours</b> and a live state: on track, due soon, overdue, met, missed</li>
-        <li><b>Time tracking</b>: wait before work, work time, total, and delay against a committed start</li>
-        <li>Multiple assignees, an optional approver, a <b>blocked</b> flag with reason and date</li>
-        <li>Image and PDF attachments, Zoom / Meet / Teams links, an activity log</li>
-        <li>Views for open work, mine, unassigned, overdue and blocked</li>
-      </ul>
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>Projects on a real Kanban board</h3>
-      <ul>
-        <li><b>Drag and drop</b> between To do, In progress, Review and Done</li>
-        <li><b>Sprints</b> with goals and dates, a backlog, story points per column</li>
-        <li>Subtask checklists and <b>dependencies</b> with loop detection</li>
-        <li>Every move is recorded, so reports can replay history</li>
-      </ul>
-    </td>
-    <td width="55%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/board-dark.png"><img src="docs/screenshots/board-light.png" alt="Kanban board with sprints, story points and labels"></picture></td>
-  </tr>
-  <tr>
-    <td width="55%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sprints-dark.png"><img src="docs/screenshots/sprints-light.png" alt="Burndown, cumulative flow and velocity charts"></picture></td>
-    <td valign="top">
-      <h3>Reports you can trust</h3>
-      <ul>
-        <li><b>Burndown, cumulative flow and velocity</b>, rebuilt from task history, so mid-sprint scope changes show honestly</li>
-        <li>SLA met rate and resolution time by category</li>
-        <li>Team workload and blocked work at a glance</li>
-        <li>Accessible charts: legends, hover values and a data table for each</li>
-      </ul>
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>People, roles and the team</h3>
-      <ul>
-        <li>Roles: <b>Admin, Team lead, Team member, Employee</b> (employees see only their own requests)</li>
-        <li>User admin, departments, <b>CSV / Excel bulk upload</b>, one-time temporary passwords</li>
-        <li>Skills, workload, <b>leave</b> and a monthly team calendar</li>
-        <li>Notifications in-app, by email and by <b>browser push</b></li>
-      </ul>
-    </td>
-    <td width="55%"><img src="docs/screenshots/team-light.png" alt="Team roster with skills, workload and a leave calendar"></td>
-  </tr>
-</table>
+### Tickets that keep their promises
+
+- Categories with **SLA hours** and a live state: on track, due soon, overdue, met, missed
+- **Time tracking**: wait before work, work time, total, and delay against a committed start
+- Multiple assignees, an optional approver, a **blocked** flag with reason and date
+- Image and PDF attachments, Zoom / Meet / Teams links, an activity log
+- Views for open work, mine, unassigned, overdue and blocked
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ticket-dark.png"><img src="docs/screenshots/ticket-light.png" alt="A ticket with SLA, time tracking, blocked state and AI triage"></picture></p>
+
+### Projects on a real Kanban board
+
+- **Drag and drop** between To do, In progress, Review and Done
+- **Sprints** with goals and dates, a backlog, story points per column
+- Subtask checklists and **dependencies** with loop detection
+- Every move is recorded, so reports can replay history
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/board-dark.png"><img src="docs/screenshots/board-light.png" alt="Kanban board with sprints, story points and labels"></picture></p>
+
+### Reports you can trust
+
+- **Burndown, cumulative flow and velocity**, rebuilt from task history, so mid-sprint scope changes show honestly
+- SLA met rate and resolution time by category
+- Team workload and blocked work at a glance
+- Accessible charts: legends, hover values and a data table for each
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sprints-dark.png"><img src="docs/screenshots/sprints-light.png" alt="Burndown, cumulative flow and velocity charts"></picture></p>
+
+### People, roles and the team
+
+- Roles: **Admin, Team lead, Team member, Employee** (employees see only their own requests)
+- User admin, departments, **CSV / Excel bulk upload**, one-time temporary passwords
+- Skills, workload, **leave** and a monthly team calendar
+- Notifications in-app, by email and by **browser push**
+
+<p align="center"><img src="docs/screenshots/team-light.png" alt="Team roster with skills, workload and a leave calendar"></p>
 
 ### 📱 Feels native on your phone
 
