@@ -5,6 +5,7 @@ import { z } from "zod";
 import { signIn, signOut } from "@/auth";
 import { db } from "@/lib/db";
 import { hashPassword, MIN_PASSWORD_LENGTH } from "@/lib/password";
+import { createUserWithWorkspace } from "@/lib/users";
 
 export type AuthFormState = { error?: string };
 
@@ -32,11 +33,6 @@ const signupSchema = z.object({
   workspace: z.string().trim().min(2, "Workspace name is required").max(80),
 });
 
-function slugify(name: string) {
-  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "workspace";
-  return `${base}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
 export async function signup(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const parsed = signupSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -47,18 +43,18 @@ export async function signup(_prev: AuthFormState, formData: FormData): Promise<
   }
 
   // New users get their own workspace and are its admin.
-  await db.user.create({
-    data: {
-      name,
-      email,
-      passwordHash: await hashPassword(password),
-      memberships: {
-        create: { role: "ADMIN", workspace: { create: { name: workspace, slug: slugify(workspace) } } },
-      },
-    },
+  await createUserWithWorkspace({
+    name,
+    email,
+    passwordHash: await hashPassword(password),
+    workspaceName: workspace,
   });
 
   return login({}, formData);
+}
+
+export async function loginWithGitHub() {
+  await signIn("github", { redirectTo: "/tickets" });
 }
 
 export async function logout() {

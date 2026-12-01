@@ -9,15 +9,29 @@ const field = "w-full rounded-md border border-black/15 bg-transparent px-3 py-2
 type Props = {
   mode: "login" | "signup";
   action: (prev: AuthFormState, formData: FormData) => Promise<AuthFormState>;
+  githubAction?: () => Promise<void>;
+  initialError?: string;
 };
 
-export function AuthForm({ mode, action }: Props) {
-  const [state, formAction, pending] = useActionState(action, {});
+export function AuthForm({ mode, action, githubAction, initialError }: Props) {
+  const [state, formAction, pending] = useActionState(action, { error: initialError });
   const isSignup = mode === "signup";
 
   return (
     <div className="mx-auto max-w-sm space-y-6 pt-8">
       <h1 className="text-2xl font-semibold">{isSignup ? "Create your account" : "Sign in to Triago"}</h1>
+      {githubAction && (
+        <>
+          <form action={githubAction}>
+            <button className="flex w-full items-center justify-center gap-2 rounded-md border border-black/15 px-4 py-2 dark:border-white/20">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/integrations/github.svg" alt="" width={18} height={18} className="dark:invert" />
+              Continue with GitHub
+            </button>
+          </form>
+          <p className="text-center text-xs uppercase opacity-50">or</p>
+        </>
+      )}
       <form action={formAction} className="space-y-4">
         {isSignup && (
           <label className="block space-y-1">

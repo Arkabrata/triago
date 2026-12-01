@@ -18,13 +18,18 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="antialiased">
         <header className="border-b border-black/10 dark:border-white/10">
           <nav className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
-            <Link href={user ? "/tickets" : "/login"} className="font-semibold tracking-tight">
+            <Link href={user ? "/tickets" : "/login"} className="flex items-center gap-2 font-semibold tracking-tight">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo.svg" alt="" width={24} height={24} />
               Triago
             </Link>
             {user && (
               <>
                 <Link href="/tickets" className="text-sm opacity-80 hover:opacity-100">
                   Tickets
+                </Link>
+                <Link href="/settings" className="text-sm opacity-80 hover:opacity-100">
+                  Settings
                 </Link>
                 <div className="ml-auto flex items-center gap-4">
                   <span className="hidden text-sm opacity-70 sm:inline">{user.name}</span>

@@ -1,0 +1,100 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import type { SettingsState } from "./actions";
+
+const input = "w-full rounded-md border border-black/15 bg-transparent px-3 py-2 text-sm dark:border-white/20";
+const primary = "rounded-md bg-foreground px-3 py-1.5 text-sm text-background disabled:opacity-50";
+const secondary = "rounded-md border border-black/15 px-3 py-1.5 text-sm dark:border-white/20 disabled:opacity-50";
+
+type Action = (prev: SettingsState, formData: FormData) => Promise<SettingsState>;
+
+function Feedback({ state }: { state: SettingsState }) {
+  if (state.error) return <p role="alert" className="text-sm text-red-600">{state.error}</p>;
+  if (state.ok) return <p role="status" className="text-sm text-green-600">{state.ok}</p>;
+  return null;
+}
+
+export function CopyField({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex gap-2">
+      <input readOnly value={value} aria-label={label} className={`${input} font-mono text-xs`} onFocus={(e) => e.target.select()} />
+      <button
+        type="button"
+        className={secondary}
+        onClick={async () => {
+          await navigator.clipboard.writeText(value);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }}
+      >
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
+
+export function TokenCreator({ action }: { action: Action }) {
+  const [state, formAction, pending] = useActionState(action, {});
+  return (
+    <div className="space-y-3">
+      <form action={formAction} className="flex gap-2">
+        <input name="name" placeholder="Token name, e.g. Claude Desktop" className={input} maxLength={80} />
+        <button disabled={pending} className={primary}>Create token</button>
+      </form>
+      {state.token && (
+        <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
+          <p className="text-sm font-medium">Copy this token now. You won&apos;t be able to see it again.</p>
+          <CopyField value={state.token} label="New API token" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ConnectorForm({
+  save,
+  test,
+  fields,
+  connected,
+  canTest,
+}: {
+  save: Action;
+  test?: Action;
+  fields: { name: string; label: string; placeholder?: string; type?: string }[];
+  connected: boolean;
+  canTest: boolean;
+}) {
+  const [saveState, saveAction, saving] = useActionState(save, {});
+  const [testState, testAction, testing] = useActionState(test ?? (async () => ({})), {});
+  return (
+    <div className="space-y-2">
+      <form action={saveAction} className="space-y-2">
+        {fields.map((f) => (
+          <label key={f.name} className="block space-y-1">
+            <span className="text-xs opacity-70">{f.label}</span>
+            <input
+              name={f.name}
+              type={f.type ?? "text"}
+              required
+              placeholder={connected ? "•••••••• (saved, enter a new value to replace)" : f.placeholder}
+              className={input}
+              autoComplete="off"
+            />
+          </label>
+        ))}
+        <div className="flex gap-2">
+          <button disabled={saving} className={primary}>{connected ? "Update" : "Connect"}</button>
+          {test && canTest && (
+            <button formAction={testAction} formNoValidate disabled={testing} className={secondary}>
+              Send test
+            </button>
+          )}
+        </div>
+      </form>
+      <Feedback state={saveState} />
+      <Feedback state={testState} />
+    </div>
+  );
+}

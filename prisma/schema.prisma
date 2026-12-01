@@ -33,23 +33,28 @@ model User {
   email       String       @unique
   name        String
   passwordHash String?
+  githubId    String?      @unique
   createdAt   DateTime     @default(now())
   memberships Membership[]
   reported    Ticket[]     @relation("Reporter")
   assigned    Ticket[]     @relation("Assignee")
   comments    Comment[]
   activities  Activity[]
+  apiTokens   ApiToken[]
 }
 
 model Workspace {
   id          String       @id @default(cuid())
   name        String
-  passwordHash String?
   slug        String       @unique
   createdAt   DateTime     @default(now())
   memberships Membership[]
   tickets     Ticket[]
   labels      Label[]
+  apiTokens   ApiToken[]
+  integrations Integration[]
+  /// Run the AI triage workflow on new tickets (needs ANTHROPIC_API_KEY).
+  aiTriageEnabled Boolean @default(true)
 }
 
 model Membership {
@@ -71,6 +76,12 @@ model Ticket {
   status      TicketStatus   @default(OPEN)
   priority    TicketPriority @default(MEDIUM)
   dueAt       DateTime?
+  meetingUrl  String?
+  /// Filled in by the AI triage workflow.
+  aiSummary        String?
+  aiSuggestedReply String?
+  aiDuplicateOf    Int?
+  aiTriagedAt      DateTime?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
   workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -90,7 +101,6 @@ model Ticket {
 model Label {
   id          String    @id @default(cuid())
   name        String
-  passwordHash String?
   color       String    @default("#64748b")
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   workspaceId String
@@ -117,6 +127,42 @@ model Activity {
   createdAt DateTime @default(now())
   ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   ticketId  String
-  actor     User     @relation(fields: [actorId], references: [id])
-  actorId   String
+  /// Null when the action was taken by the Triago AI workflow.
+  actor     User?    @relation(fields: [actorId], references: [id])
+  actorId   String?
+}
+
+/// Personal access token for the REST/MCP API. Only a SHA-256 hash is stored.
+model ApiToken {
+  id          String    @id @default(cuid())
+  name        String
+  tokenHash   String    @unique
+  prefix      String
+  createdAt   DateTime  @default(now())
+  lastUsedAt  DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+}
+
+enum IntegrationType {
+  SLACK
+  TEAMS
+  WEBHOOK
+  ZOOM
+}
+
+/// A workspace connector. `secretConfig` is AES-256-GCM encrypted JSON.
+model Integration {
+  id           String          @id @default(cuid())
+  type         IntegrationType
+  enabled      Boolean         @default(true)
+  secretConfig String
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  workspace    Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId  String
+
+  @@unique([workspaceId, type])
 }

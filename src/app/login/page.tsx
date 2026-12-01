@@ -1,9 +1,23 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { auth, githubEnabled } from "@/auth";
 import { AuthForm } from "@/components/auth-form";
-import { login } from "../auth-actions";
+import { login, loginWithGitHub } from "../auth-actions";
 
-export default async function LoginPage() {
+const ERRORS: Record<string, string> = {
+  github_email: "Your GitHub account has no verified email address. Verify one on GitHub and try again.",
+  AccessDenied: "Sign-in was cancelled or denied.",
+  OAuthAccountNotLinked: "That email is already linked to another sign-in method.",
+};
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if ((await auth())?.user) redirect("/tickets");
-  return <AuthForm mode="login" action={login} />;
+  const { error } = await searchParams;
+  return (
+    <AuthForm
+      mode="login"
+      action={login}
+      githubAction={githubEnabled ? loginWithGitHub : undefined}
+      initialError={error ? (ERRORS[error] ?? "Sign-in failed. Please try again.") : undefined}
+    />
+  );
 }
