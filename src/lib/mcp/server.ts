@@ -4,6 +4,8 @@ import { db } from "../db";
 import { appUrl } from "../app-url";
 import type { ActorContext } from "../context";
 import * as tickets from "../ticket-service";
+import * as projects from "../project-service";
+import { STORY_POINTS, TASK_STATUSES, WORK_TYPES, taskKey } from "../projects";
 import { PRIORITIES, STATUSES, formatHours, slaLabel, slaState, ticketTimes, type Status } from "../tickets";
 
 const json = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] });
@@ -234,6 +236,126 @@ export function createMcpServer(ctx: ActorContext) {
     safe(async () => {
       const members = await db.membership.findMany({ where: { workspaceId: ws }, include: { user: true } });
       return json(members.map((m) => ({ name: m.user.name, email: m.user.email, role: m.role })));
+    }),
+  );
+
+  server.registerTool(
+    "list_projects",
+    {
+      title: "List projects",
+      description: "List projects with their key, status and task counts by board column.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    safe(async () => {
+      const rows = await db.project.findMany({
+        where: { workspaceId: ws },
+        include: { owner: true, tasks: { select: { status: true } }, sprints: { orderBy: { startDate: "asc" } } },
+        orderBy: { createdAt: "asc" },
+      });
+      return json(
+        rows.map((p) => ({
+          key: p.key,
+          name: p.name,
+          status: p.status,
+          owner: p.owner.name,
+          tasks: Object.fromEntries(TASK_STATUSES.map((st) => [st, p.tasks.filter((t) => t.status === st).length])),
+          sprints: p.sprints.map((sp) => ({ id: sp.id, name: sp.name, start: sp.startDate.toISOString().slice(0, 10), end: sp.endDate.toISOString().slice(0, 10) })),
+          url: appUrl(`/projects/${p.key}`),
+        })),
+      );
+    }),
+  );
+
+  server.registerTool(
+    "list_tasks",
+    {
+      title: "List tasks",
+      description: "List a project's tasks, optionally filtered by board column or sprint id.",
+      inputSchema: {
+        project: z.string().describe("Project key, e.g. WEB"),
+        status: z.enum(TASK_STATUSES).optional(),
+        sprint_id: z.string().optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    safe(async ({ project, status, sprint_id }) => {
+      const p = await projects.findProject(ctx, project);
+      const rows = await db.task.findMany({
+        where: { projectId: p.id, status, ...(sprint_id ? { sprintId: sprint_id } : {}) },
+        include: { assignees: true, sprint: true, subtasks: { select: { done: true } }, blockedBy: { select: { number: true, status: true } } },
+        orderBy: [{ status: "asc" }, { position: "asc" }],
+      });
+      return json(
+        rows.map((t) => ({
+          id: taskKey(p.key, t.number),
+          title: t.title,
+          status: t.status,
+          priority: t.priority,
+          points: t.storyPoints,
+          sprint: t.sprint?.name ?? null,
+          assignees: t.assignees.map((a) => a.name),
+          subtasks: `${t.subtasks.filter((x) => x.done).length}/${t.subtasks.length}`,
+          waitingOn: t.blockedBy.filter((b) => b.status !== "DONE").map((b) => taskKey(p.key, b.number)),
+          dueDate: t.dueDate?.toISOString().slice(0, 10) ?? null,
+        })),
+      );
+    }),
+  );
+
+  server.registerTool(
+    "create_task",
+    {
+      title: "Create task",
+      description: "Add a task to a project board.",
+      inputSchema: {
+        project: z.string().describe("Project key, e.g. WEB"),
+        title: z.string().min(2).max(200),
+        description: z.string().max(10_000).default(""),
+        status: z.enum(TASK_STATUSES).default("TODO"),
+        priority: z.enum(PRIORITIES).default("MEDIUM"),
+        story_points: z.number().int().optional().describe(`One of ${STORY_POINTS.join(", ")}`),
+        work_type: z.enum(WORK_TYPES).default("PROJECT"),
+        sprint_id: z.string().optional(),
+        assignee_emails: z.array(z.string().email()).optional(),
+      },
+    },
+    safe(async ({ project, story_points, work_type, sprint_id, assignee_emails, ...rest }) => {
+      const t = await projects.createTask(ctx, project, {
+        ...rest,
+        storyPoints: story_points,
+        workType: work_type,
+        sprintId: sprint_id,
+        assigneeEmails: assignee_emails,
+      });
+      return json({ created: true, id: taskKey(project.toUpperCase(), t.number), url: appUrl(`/projects/${project.toUpperCase()}/tasks/${t.number}`) });
+    }),
+  );
+
+  server.registerTool(
+    "update_task",
+    {
+      title: "Update task",
+      description: "Move a task to another column or change its points, priority, sprint (null for backlog) or assignees.",
+      inputSchema: {
+        project: z.string(),
+        number: z.number().int(),
+        status: z.enum(TASK_STATUSES).optional(),
+        priority: z.enum(PRIORITIES).optional(),
+        story_points: z.number().int().nullable().optional(),
+        sprint_id: z.string().nullable().optional(),
+        assignee_emails: z.array(z.string().email()).optional(),
+      },
+      annotations: { idempotentHint: true },
+    },
+    safe(async ({ project, number, story_points, sprint_id, assignee_emails, ...rest }) => {
+      const t = await projects.updateTask(ctx, project, number, {
+        ...rest,
+        storyPoints: story_points,
+        sprintId: sprint_id,
+        assigneeEmails: assignee_emails,
+      });
+      return json({ updated: true, id: taskKey(project.toUpperCase(), t.number), status: t.status });
     }),
   );
 

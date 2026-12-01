@@ -36,6 +36,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 <Link href="/tickets" className="text-sm opacity-80 hover:opacity-100">
                   Tickets
                 </Link>
+                <Link href="/projects" className="text-sm opacity-80 hover:opacity-100">
+                  Projects
+                </Link>
                 <Link href="/settings" className="text-sm opacity-80 hover:opacity-100">
                   Settings
                 </Link>

@@ -54,6 +54,9 @@ export async function seedDemo(prisma: PrismaClient) {
   );
   const cat = (name: string) => categories.find((c) => c.name === name)!;
 
+  if ((await prisma.project.count({ where: { workspaceId: workspace.id } })) === 0) {
+    await seedProjects(prisma, workspace.id, { admin, agent });
+  }
   if ((await prisma.ticket.count({ where: { workspaceId: workspace.id } })) > 0) return;
 
   const HOUR = 3_600_000;
@@ -176,6 +179,150 @@ export async function seedDemo(prisma: PrismaClient) {
         labels: { connect: { id: labels[s.label].id } },
         ...(s.ai ? { ...s.ai, aiTriagedAt: createdAt } : {}),
         activities: { create: { type: "created", actorId: requester.id, createdAt } },
+      },
+    });
+  }
+}
+
+/** Demo projects with sprints and a realistic, backdated task history. */
+async function seedProjects(
+  prisma: PrismaClient,
+  workspaceId: string,
+  people: { admin: { id: string }; agent: { id: string } },
+) {
+  const DAY = 86_400_000;
+  const daysAgo = (d: number) => new Date(Date.now() - d * DAY);
+  const { admin, agent } = people;
+
+  const web = await prisma.project.create({
+    data: {
+      key: "WEB",
+      name: "Website relaunch",
+      description: "New marketing site with faster checkout and a refreshed design system.",
+      ownerId: admin.id,
+      workspaceId,
+    },
+  });
+  const s1 = await prisma.sprint.create({
+    data: { name: "Sprint 1", goal: "Design system and new homepage", startDate: daysAgo(20), endDate: daysAgo(7), projectId: web.id },
+  });
+  const s2 = await prisma.sprint.create({
+    data: { name: "Sprint 2", goal: "Checkout and performance", startDate: daysAgo(6), endDate: daysAgo(-8), projectId: web.id },
+  });
+
+  type Step = [daysAgo: number, status: "TODO" | "IN_PROGRESS" | "REVIEW" | "DONE"];
+  type Seed = {
+    title: string;
+    points: number | null;
+    sprint: string | null;
+    created: number;
+    steps: Step[];
+    priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+    labels?: string[];
+    who?: { id: string }[];
+    subtasks?: [string, boolean][];
+    due?: number;
+    addedMidSprint?: boolean;
+  };
+  const tasks: Seed[] = [
+    // Sprint 1 (finished)
+    { title: "Define colour and type tokens", points: 3, sprint: s1.id, created: 20, steps: [[19, "IN_PROGRESS"], [17, "REVIEW"], [16, "DONE"]], labels: ["design"], who: [agent] },
+    { title: "Build button and input components", points: 5, sprint: s1.id, created: 20, steps: [[17, "IN_PROGRESS"], [13, "REVIEW"], [12, "DONE"]], labels: ["frontend"], who: [agent] },
+    { title: "New homepage hero", points: 8, sprint: s1.id, created: 20, steps: [[15, "IN_PROGRESS"], [10, "REVIEW"], [8, "DONE"]], labels: ["frontend", "design"], who: [admin] },
+    { title: "Accessibility audit of components", points: 3, sprint: s1.id, created: 14, steps: [[11, "IN_PROGRESS"], [9, "DONE"]], labels: ["a11y"], who: [agent], addedMidSprint: true },
+    // Sprint 2 (active)
+    {
+      title: "Redesign checkout flow",
+      points: 8,
+      sprint: s2.id,
+      created: 6,
+      steps: [[5, "IN_PROGRESS"], [2, "REVIEW"]],
+      priority: "HIGH",
+      labels: ["frontend", "checkout"],
+      who: [agent, admin],
+      subtasks: [["Wireframes", true], ["Address form", true], ["Payment step", true], ["Order summary", false]],
+    },
+    { title: "Coupon code validation API", points: 5, sprint: s2.id, created: 6, steps: [[4, "IN_PROGRESS"], [1, "DONE"]], priority: "URGENT", labels: ["api", "checkout"], who: [agent] },
+    { title: "Lazy-load product images", points: 3, sprint: s2.id, created: 6, steps: [[3, "IN_PROGRESS"]], labels: ["performance"], who: [admin], due: -2 },
+    { title: "Add order confirmation email", points: 5, sprint: s2.id, created: 6, steps: [], labels: ["email"], who: [agent], due: -5 },
+    { title: "Checkout analytics events", points: 2, sprint: s2.id, created: 3, steps: [], labels: ["analytics"], addedMidSprint: true },
+    { title: "Lighthouse score above 90", points: 3, sprint: s2.id, created: 6, steps: [[2, "IN_PROGRESS"], [0.5, "DONE"]], labels: ["performance"], who: [admin] },
+    // Backlog
+    { title: "Dark mode for the storefront", points: 8, sprint: null, created: 12, steps: [], priority: "LOW", labels: ["design"] },
+    { title: "Wishlist page", points: 5, sprint: null, created: 9, steps: [], labels: ["frontend"] },
+    { title: "Migrate blog to the new CMS", points: null, sprint: null, created: 4, steps: [], labels: ["content"] },
+  ];
+
+  const ids: string[] = [];
+  for (const [i, t] of tasks.entries()) {
+    const status = t.steps.at(-1)?.[1] ?? "TODO";
+    const events = [
+      // Tasks planned into a sprint get added on sprint start; mid-sprint additions are scope changes.
+      { type: "created", createdAt: daysAgo(t.created), actorId: admin.id, data: { status: "TODO", points: t.points, sprintId: t.sprint } },
+      ...t.steps.map(([d, to], j) => ({
+        type: "status",
+        createdAt: daysAgo(d),
+        actorId: (t.who?.[0] ?? admin).id,
+        data: { from: j === 0 ? "TODO" : t.steps[j - 1][1], to },
+      })),
+    ];
+    const task = await prisma.task.create({
+      data: {
+        number: i + 1,
+        title: t.title,
+        status,
+        priority: t.priority ?? "MEDIUM",
+        storyPoints: t.points,
+        labels: t.labels ?? [],
+        position: (i + 1) * 1000,
+        createdAt: daysAgo(t.created),
+        completedAt: status === "DONE" ? daysAgo(t.steps.at(-1)![0]) : null,
+        dueDate: t.due !== undefined ? daysAgo(t.due) : null,
+        projectId: web.id,
+        sprintId: t.sprint,
+        reporterId: admin.id,
+        assignees: { connect: (t.who ?? []).map((u) => ({ id: u.id })) },
+        subtasks: { create: (t.subtasks ?? []).map(([title, done], position) => ({ title, done, position })) },
+        events: { create: events },
+      },
+    });
+    ids.push(task.id);
+  }
+  // "Order confirmation email" waits on "Redesign checkout flow".
+  await prisma.task.update({ where: { id: ids[7] }, data: { blockedBy: { connect: { id: ids[4] } } } });
+  await prisma.taskComment.create({
+    data: { body: "Payment step is in review. Order summary next.", taskId: ids[4], authorId: agent.id, createdAt: daysAgo(1) },
+  });
+
+  const it = await prisma.project.create({
+    data: {
+      key: "IT",
+      name: "Laptop refresh",
+      description: "Replace laptops older than four years across the office.",
+      ownerId: agent.id,
+      workspaceId,
+    },
+  });
+  for (const [i, [title, status]] of (
+    [
+      ["Inventory current laptops", "DONE"],
+      ["Get quotes from three vendors", "IN_PROGRESS"],
+      ["Set up imaging for new machines", "TODO"],
+      ["Schedule swaps with each team", "TODO"],
+    ] as const
+  ).entries()) {
+    await prisma.task.create({
+      data: {
+        number: i + 1,
+        title,
+        status,
+        workType: "INTERNAL",
+        position: (i + 1) * 1000,
+        projectId: it.id,
+        reporterId: agent.id,
+        assignees: { connect: { id: agent.id } },
+        completedAt: status === "DONE" ? daysAgo(2) : null,
+        events: { create: { type: "created", actorId: agent.id, data: { status, points: null, sprintId: null } } },
       },
     });
   }
