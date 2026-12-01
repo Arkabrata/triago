@@ -51,7 +51,7 @@ export function PushToggle({ publicKey }: { publicKey: string }) {
     setState("off");
   }
 
-  const button = "rounded-md border border-black/15 px-3 py-1.5 text-sm dark:border-white/20 disabled:opacity-50";
+  const button = "btn btn-secondary";
   return (
     <div className="space-y-1 text-sm">
       {state === "unsupported" && <p className="opacity-70">This browser doesn&apos;t support push notifications.</p>}

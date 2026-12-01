@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import type { AuthFormState } from "@/app/auth-actions";
 
-const field = "w-full rounded-md border border-black/15 bg-transparent px-3 py-2 dark:border-white/20";
+const field = "field w-full";
 
 type Props = {
   mode: "login" | "signup";
@@ -19,10 +19,10 @@ export function AuthForm({ mode, action, githubAction, initialError, demoLogin }
   const isSignup = mode === "signup";
 
   return (
-    <div className="mx-auto max-w-sm space-y-6 pt-8">
-      <h1 className="text-2xl font-semibold">{isSignup ? "Create your account" : "Sign in to Triago"}</h1>
+    <div className="ios-card animate-rise mx-auto max-w-sm space-y-5 p-6 sm:mt-6 sm:p-8">
+      <h1 className="text-[28px] font-bold tracking-tight sm:text-3xl">{isSignup ? "Create your account" : "Sign in to Triago"}</h1>
       {demoLogin && !isSignup && (
-        <div className="rounded-md border border-indigo-500/30 bg-indigo-500/10 p-3 text-sm">
+        <div className="rounded-xl bg-accent/10 ring-1 ring-accent/20 p-3 text-sm">
           <p className="font-medium">Try the demo</p>
           <p className="opacity-80">
             Email <code>{demoLogin.email}</code> · Password <code>{demoLogin.password}</code>
@@ -32,7 +32,7 @@ export function AuthForm({ mode, action, githubAction, initialError, demoLogin }
       {githubAction && (
         <>
           <form action={githubAction}>
-            <button className="flex w-full items-center justify-center gap-2 rounded-md border border-black/15 px-4 py-2 dark:border-white/20">
+            <button className="btn btn-secondary w-full !py-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/integrations/github.svg" alt="" width={18} height={18} className="dark:invert" />
               Continue with GitHub
@@ -76,7 +76,7 @@ export function AuthForm({ mode, action, githubAction, initialError, demoLogin }
         )}
         <button
           disabled={pending}
-          className="w-full rounded-md bg-foreground px-4 py-2 text-background disabled:opacity-50"
+          className="btn btn-primary w-full !py-2.5"
         >
           {pending ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
         </button>

@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { createTicket, type FormState } from "../actions";
 import { PRIORITIES } from "@/lib/tickets";
 
-const field = "w-full rounded-md border border-black/15 bg-transparent px-3 py-2 dark:border-white/20";
+const field = "field w-full";
 
 export function NewTicketForm({ categories }: { categories: { id: string; name: string; slaHours: number }[] }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createTicket, {});
@@ -43,7 +43,7 @@ export function NewTicketForm({ categories }: { categories: { id: string; name: 
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}
       <button
         disabled={pending}
-        className="rounded-md bg-foreground px-4 py-2 text-background disabled:opacity-50"
+        className="btn btn-primary"
       >
         {pending ? "Creating…" : "Create ticket"}
       </button>

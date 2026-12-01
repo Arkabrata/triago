@@ -2,7 +2,7 @@ import { priorityStyle, slaLabel, slaState, slaStyle, statusLabel, type Priority
 
 export function PriorityBadge({ priority }: { priority: Priority }) {
   return (
-    <span className={`rounded px-2 py-0.5 text-xs font-medium ${priorityStyle[priority]}`}>
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${priorityStyle[priority]}`}>
       {priority.toLowerCase()}
     </span>
   );
@@ -10,7 +10,7 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
 
 export function StatusBadge({ status }: { status: Status }) {
   return (
-    <span className="rounded border border-black/10 px-2 py-0.5 text-xs dark:border-white/15">
+    <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-medium">
       {statusLabel[status]}
     </span>
   );

@@ -18,8 +18,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const input = "w-full rounded-md border border-black/15 bg-transparent px-2 py-1.5 text-sm dark:border-white/20";
-const button = "rounded-md border border-black/15 px-3 py-1.5 text-sm dark:border-white/20";
+const input = "field w-full";
+const button = "btn btn-secondary";
 
 export default async function TaskPage({ params }: { params: Promise<{ key: string; number: string }> }) {
   const { key: rawKey, number: rawNumber } = await params;
@@ -65,7 +65,7 @@ export default async function TaskPage({ params }: { params: Promise<{ key: stri
             <Link href="/projects" className="underline">Projects</Link> /{" "}
             <Link href={`/projects/${k}`} className="underline">{k}</Link> / {ref(task.number)}
           </p>
-          <h1 className="text-2xl font-semibold">{task.title}</h1>
+          <h1 className="text-[28px] font-bold tracking-tight sm:text-3xl">{task.title}</h1>
           <p className="text-sm opacity-70">
             {taskStatusLabel[task.status]}
             {task.sprint && <> · {task.sprint.name}</>}
@@ -74,12 +74,12 @@ export default async function TaskPage({ params }: { params: Promise<{ key: stri
         </header>
 
         {waiting.length > 0 && (
-          <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm">
+          <div className="rounded-2xl bg-danger/8 ring-1 ring-danger/20 p-3 text-sm">
             ⛔ Waiting on {waiting.map((b) => ref(b.number)).join(", ")}
           </div>
         )}
 
-        <p className="whitespace-pre-wrap">{task.description || <em className="opacity-60">No description.</em>}</p>
+        <p className="ios-card whitespace-pre-wrap p-4 leading-relaxed sm:p-5">{task.description || <em className="opacity-60">No description.</em>}</p>
 
         <section className="space-y-2">
           <h2 className="font-semibold">
@@ -115,7 +115,7 @@ export default async function TaskPage({ params }: { params: Promise<{ key: stri
           )}
         </section>
 
-        <section className="space-y-2">
+        <section className="ios-card space-y-2 p-4 sm:p-5">
           <h2 className="font-semibold">Dependencies</h2>
           <div className="grid gap-3 text-sm sm:grid-cols-2">
             <div>
@@ -156,21 +156,21 @@ export default async function TaskPage({ params }: { params: Promise<{ key: stri
           )}
         </section>
 
-        <section className="space-y-3">
+        <section className="ios-card space-y-3 p-4 sm:p-5">
           <h2 className="font-semibold">Comments</h2>
           {task.comments.map((c) => (
-            <div key={c.id} className="rounded-lg border border-black/10 p-3 dark:border-white/10">
+            <div key={c.id} className="ios-card p-3.5">
               <p className="mb-1 text-sm opacity-70">{c.author.name} · {c.createdAt.toLocaleString()}</p>
               <p className="whitespace-pre-wrap">{c.body}</p>
             </div>
           ))}
           <ActionForm action={addTaskComment.bind(null, k, task.number)} className="space-y-2">
             <textarea name="body" required rows={3} placeholder="Write a comment…" className={input} aria-label="Comment" />
-            <button className="rounded-md bg-foreground px-3 py-1.5 text-sm text-background">Comment</button>
+            <button className="btn btn-primary">Comment</button>
           </ActionForm>
         </section>
 
-        <section className="space-y-1 text-sm">
+        <section className="ios-card space-y-1 p-4 sm:p-5 text-sm">
           <h2 className="font-semibold">History</h2>
           <ul className="space-y-0.5 opacity-80">
             {task.events.map((e) => {
@@ -192,7 +192,7 @@ export default async function TaskPage({ params }: { params: Promise<{ key: stri
       </article>
 
       <aside className="text-sm">
-        <ActionForm action={updateTask.bind(null, k, task.number)} className="space-y-3">
+        <ActionForm action={updateTask.bind(null, k, task.number)} className="ios-card space-y-3 p-4">
           <fieldset disabled={!canEdit} className="space-y-3">
             <label className="block space-y-1">
               <span className="font-medium">Title</span>
@@ -248,7 +248,7 @@ export default async function TaskPage({ params }: { params: Promise<{ key: stri
             </label>
             <fieldset className="space-y-1">
               <legend className="font-medium">Assignees</legend>
-              <div className="max-h-36 space-y-1 overflow-y-auto rounded-md border border-black/15 p-2 dark:border-white/20">
+              <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl bg-surface-2 p-2.5">
                 {members.map((m) => (
                   <label key={m.userId} className="flex items-center gap-2">
                     <input type="checkbox" name="assignees" value={m.user.email} defaultChecked={task.assignees.some((a) => a.id === m.userId)} />

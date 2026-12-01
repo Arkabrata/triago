@@ -3,9 +3,9 @@
 import { useActionState, useState } from "react";
 import type { SettingsState } from "./actions";
 
-const input = "w-full rounded-md border border-black/15 bg-transparent px-3 py-2 text-sm dark:border-white/20";
-const primary = "rounded-md bg-foreground px-3 py-1.5 text-sm text-background disabled:opacity-50";
-const secondary = "rounded-md border border-black/15 px-3 py-1.5 text-sm dark:border-white/20 disabled:opacity-50";
+const input = "field w-full";
+const primary = "btn btn-primary";
+const secondary = "btn btn-secondary";
 
 type Action = (prev: SettingsState, formData: FormData) => Promise<SettingsState>;
 
@@ -44,7 +44,7 @@ export function TokenCreator({ action }: { action: Action }) {
         <button disabled={pending} className={primary}>Create token</button>
       </form>
       {state.token && (
-        <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
+        <div className="space-y-1 rounded-xl bg-amber-500/12 ring-1 ring-amber-500/25 p-3">
           <p className="text-sm font-medium">Copy this token now. You won&apos;t be able to see it again.</p>
           <CopyField value={state.token} label="New API token" />
         </div>
@@ -139,7 +139,7 @@ export function CategoryRow({
           min={1}
           max={2160}
           defaultValue={category?.slaHours ?? 24}
-          className={`${input} w-24`}
+          className="field w-24 shrink-0"
           aria-label="SLA hours"
         />
         <span className="text-xs opacity-60">h</span>

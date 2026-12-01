@@ -12,8 +12,8 @@ import { addComment, attachMeeting, rerunTriage, startZoomMeeting, updateTicket,
 
 export const dynamic = "force-dynamic";
 
-const input = "w-full rounded-md border border-black/15 bg-transparent px-2 py-1.5 dark:border-white/20";
-const button = "rounded-md border border-black/15 px-3 py-1.5 text-sm dark:border-white/20";
+const input = "field w-full";
+const button = "btn btn-secondary";
 
 export default async function TicketPage({ params }: { params: Promise<{ number: string }> }) {
   const number = Number((await params).number);
@@ -52,7 +52,7 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
       <article className="min-w-0 space-y-6">
         <header className="space-y-2">
           <p className="font-mono text-sm opacity-60">#{ticket.number}</p>
-          <h1 className="text-2xl font-semibold">{ticket.title}</h1>
+          <h1 className="text-[28px] font-bold tracking-tight sm:text-3xl">{ticket.title}</h1>
           <div className="flex flex-wrap gap-2">
             <PriorityBadge priority={ticket.priority} />
             <StatusBadge status={ticket.status} />
@@ -67,18 +67,18 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
         </header>
 
         {ticket.isBlocked && (
-          <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm">
+          <div className="rounded-2xl bg-danger/8 ring-1 ring-danger/20 p-3 text-sm">
             <strong>⛔ Blocked</strong>
             {ticket.blockedReason && <>: {ticket.blockedReason}</>}
             {ticket.blockedUntil && <span className="opacity-70"> · expected {ticket.blockedUntil.toLocaleDateString()}</span>}
           </div>
         )}
 
-        <p className="whitespace-pre-wrap">
+        <p className="ios-card whitespace-pre-wrap p-4 leading-relaxed sm:p-5">
           {ticket.description || <em className="opacity-60">No description.</em>}
         </p>
 
-        <section className="space-y-2">
+        <section className="ios-card space-y-2 p-4 sm:p-5">
           <h2 className="font-semibold">Attachments</h2>
           {ticket.attachments.length > 0 && (
             <ul className="space-y-1 text-sm">
@@ -109,7 +109,7 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
         </section>
 
         {(ticket.aiTriagedAt || aiAvailable) && (
-          <section className="space-y-2 rounded-lg border border-indigo-500/30 bg-indigo-500/5 p-4">
+          <section className="space-y-2 ios-card ring-1 ring-accent/25 p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-semibold">AI triage</h2>
               {aiAvailable && staff && (
@@ -153,7 +153,7 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
         <section className="space-y-4">
           <h2 className="font-semibold">Comments</h2>
           {ticket.comments.map((c) => (
-            <div key={c.id} className="rounded-lg border border-black/10 p-3 dark:border-white/10">
+            <div key={c.id} className="ios-card p-3.5">
               <p className="mb-1 text-sm opacity-70">
                 {c.author.name} · {c.createdAt.toLocaleString()}
               </p>
@@ -162,15 +162,15 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
           ))}
           <form action={addComment.bind(null, ticket.number)} className="space-y-2">
             <textarea name="body" required rows={3} placeholder="Write a comment…" className={input} />
-            <button className="rounded-md bg-foreground px-3 py-1.5 text-sm text-background">Comment</button>
+            <button className="btn btn-primary">Comment</button>
           </form>
         </section>
       </article>
 
-      <aside className="space-y-6 text-sm">
+      <aside className="space-y-4 text-sm">
         {staff && (
           <>
-        <ActionForm action={updateTicket.bind(null, ticket.number)} className="space-y-3">
+        <ActionForm action={updateTicket.bind(null, ticket.number)} className="ios-card space-y-3 p-4">
           <label className="block space-y-1">
             <span className="font-medium">Status</span>
             <select name="status" defaultValue={ticket.status} className={input}>
@@ -199,7 +199,7 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
           <fieldset className="space-y-1">
             <legend className="font-medium">Assignees</legend>
             <input type="hidden" name="assigneesPresent" value="1" />
-            <div className="max-h-36 space-y-1 overflow-y-auto rounded-md border border-black/15 p-2 dark:border-white/20">
+            <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl bg-surface-2 p-2.5">
               {members.map((m) => (
                 <label key={m.userId} className="flex items-center gap-2">
                   <input
@@ -226,10 +226,11 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
           <button className={`w-full ${button}`}>Save</button>
         </ActionForm>
 
-        <ActionForm action={updateTicket.bind(null, ticket.number)} className="space-y-2">
+        <ActionForm action={updateTicket.bind(null, ticket.number)} className="ios-card space-y-2 p-4">
           <input type="hidden" name="blockedPresent" value="1" />
-          <label className="flex items-center gap-2 font-medium">
-            <input type="checkbox" name="isBlocked" defaultChecked={ticket.isBlocked} /> Blocked
+          <label className="flex items-center justify-between gap-2 font-medium">
+            Blocked
+            <input type="checkbox" role="switch" name="isBlocked" defaultChecked={ticket.isBlocked} className="switch" />
           </label>
           <input name="blockedReason" defaultValue={ticket.blockedReason ?? ""} placeholder="Reason" maxLength={500} className={input} />
           <label className="block space-y-1">
@@ -242,7 +243,7 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
           </>
         )}
         {!staff && (
-          <ActionForm action={updateTicket.bind(null, ticket.number)} className="space-y-2">
+          <ActionForm action={updateTicket.bind(null, ticket.number)} className="ios-card space-y-2 p-4">
             <label className="block space-y-1">
               <span className="font-medium">Approver</span>
               <select name="approver" defaultValue={ticket.approver?.email ?? ""} className={input}>
@@ -258,7 +259,7 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
             </p>
           </ActionForm>
         )}
-        <section className="space-y-2">
+        <section className="ios-card space-y-2 p-4">
           <h2 className="font-medium">Time tracking</h2>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
             <dt className="opacity-60">SLA</dt>
@@ -296,7 +297,7 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
           )}
         </section>
 
-        <section className="space-y-3">
+        <section className="ios-card space-y-3 p-4">
           <h2 className="font-medium">Meeting</h2>
           {ticket.meetingUrl && (
             <a href={ticket.meetingUrl} target="_blank" rel="noreferrer" className="block truncate text-indigo-600 underline dark:text-indigo-400">
@@ -322,7 +323,7 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
           </ActionForm>
         </section>
 
-        <dl className="space-y-2">
+        <dl className="ios-card space-y-2 p-4">
           <div><dt className="opacity-60">Reporter</dt><dd>{ticket.reporter.name}</dd></div>
           <div><dt className="opacity-60">Created</dt><dd>{ticket.createdAt.toLocaleString()}</dd></div>
         </dl>

@@ -11,7 +11,7 @@ export default async function NewTicketPage() {
   });
   return (
     <div className="max-w-2xl space-y-6">
-      <h1 className="text-2xl font-semibold">New ticket</h1>
+      <h1 className="text-[28px] font-bold tracking-tight sm:text-3xl">New ticket</h1>
       <NewTicketForm categories={categories} />
     </div>
   );

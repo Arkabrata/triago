@@ -7,7 +7,7 @@ import { PushToggle } from "./push";
 
 export const dynamic = "force-dynamic";
 
-const card = "space-y-3 rounded-lg border border-black/10 p-4 dark:border-white/10";
+const card = "ios-card space-y-3 p-4 sm:p-5";
 
 export default async function NotificationsPage() {
   const { user, workspace, role } = await getCurrentContext();
@@ -36,7 +36,7 @@ export default async function NotificationsPage() {
     <div className="grid gap-8 md:grid-cols-[1fr_280px]">
       <section className="min-w-0 space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-2xl font-semibold">Notifications</h1>
+          <h1 className="text-[28px] font-bold tracking-tight sm:text-3xl">Notifications</h1>
           {unread > 0 && (
             <form action={markAllRead}>
               <button className="text-sm underline opacity-80">Mark all read</button>
@@ -45,7 +45,7 @@ export default async function NotificationsPage() {
         </div>
 
         {overdue.length > 0 && (
-          <div className="space-y-1 rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm">
+          <div className="space-y-1 rounded-2xl bg-danger/8 ring-1 ring-danger/20 p-3 text-sm">
             <p className="font-medium">⏰ Past SLA and assigned to you</p>
             <ul>
               {overdue.map((t) => (
@@ -61,10 +61,10 @@ export default async function NotificationsPage() {
         {items.length === 0 ? (
           <p className="opacity-70">Nothing yet. You&apos;ll hear about tickets and tasks you&apos;re part of.</p>
         ) : (
-          <ul className="divide-y divide-black/10 rounded-lg border border-black/10 dark:divide-white/10 dark:border-white/10">
+          <ul className="ios-card divide-y divide-separator overflow-hidden">
             {items.map((n) => (
               <li key={n.id}>
-                <a href={`/notifications/open/${n.id}`} className="flex gap-3 px-4 py-3 hover:bg-black/5 dark:hover:bg-white/5">
+                <a href={`/notifications/open/${n.id}`} className="flex gap-3 px-4 py-3 hover:bg-surface-2">
                   <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.readAt ? "" : "bg-indigo-500"}`} aria-label={n.readAt ? undefined : "Unread"} />
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate ${n.readAt ? "opacity-80" : "font-medium"}`}>{n.title}</span>
@@ -83,9 +83,9 @@ export default async function NotificationsPage() {
           <h2 className="font-semibold">Email</h2>
           {emailConfigured() ? (
             <form action={setEmailNotifications} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="enabled" id="email" defaultChecked={user.emailNotifications} />
               <label htmlFor="email" className="flex-1">Email me these updates</label>
-              <button className="rounded-md border border-black/15 px-2 py-1 dark:border-white/20">Save</button>
+              <input type="checkbox" role="switch" name="enabled" id="email" defaultChecked={user.emailNotifications} className="switch" />
+              <button className="btn btn-secondary !px-2.5 !py-1">Save</button>
             </form>
           ) : (
             <p className="text-sm opacity-70">Email isn&apos;t set up on this server (EMAIL_API_KEY and EMAIL_FROM).</p>

@@ -22,7 +22,7 @@ import { AnthropicKeyForm, CategoryRow, ConnectorForm, CopyField, TokenCreator }
 
 export const dynamic = "force-dynamic";
 
-const card = "space-y-3 rounded-lg border border-black/10 p-4 dark:border-white/10";
+const card = "ios-card space-y-3 p-4 sm:p-5";
 
 const CONNECTORS: {
   type: IntegrationType;
@@ -94,7 +94,7 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-10">
       <header>
-        <h1 className="text-2xl font-semibold">Settings</h1>
+        <h1 className="text-[28px] font-bold tracking-tight sm:text-3xl">Settings</h1>
         <p className="opacity-70">{ctx.workspace.name}</p>
       </header>
 
@@ -144,7 +144,7 @@ export default async function SettingsPage() {
           <h3 className="font-medium">1. Create an API token</h3>
           <TokenCreator action={createToken} />
           {tokens.length > 0 && (
-            <ul className="divide-y divide-black/10 text-sm dark:divide-white/10">
+            <ul className="divide-y divide-separator text-sm">
               {tokens.map((t) => (
                 <li key={t.id} className="flex items-center justify-between gap-2 py-2">
                   <span>
@@ -272,7 +272,7 @@ export default async function SettingsPage() {
               </p>
             </div>
           </div>
-          <div className="space-y-2 border-t border-black/10 pt-3 dark:border-white/10">
+          <div className="space-y-2 border-t border-separator pt-3">
             <p className="text-sm font-medium">Anthropic API key</p>
             <p className="text-xs opacity-70">
               {ownKey
@@ -302,11 +302,11 @@ export default async function SettingsPage() {
           </div>
           {isAdmin && (
             <form action={setAiTriage} className="flex items-center gap-3">
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="enabled" defaultChecked={ctx.workspace.aiTriageEnabled} />
+              <label className="flex flex-1 items-center justify-between gap-3 text-sm">
                 Run AI triage on new tickets
+                <input type="checkbox" role="switch" name="enabled" defaultChecked={ctx.workspace.aiTriageEnabled} className="switch" />
               </label>
-              <button className="rounded-md border border-black/15 px-3 py-1 text-sm dark:border-white/20">Save</button>
+              <button className="btn btn-secondary">Save</button>
             </form>
           )}
         </div>

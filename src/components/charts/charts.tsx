@@ -55,7 +55,7 @@ function DataTable({ rows, series, caption }: { rows: Row[]; series: Series[]; c
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.label} className="border-t border-black/5 dark:border-white/10">
+              <tr key={r.label} className="border-t border-separator">
                 <td className="py-1 pr-3">{r.label}</td>
                 {series.map((s) => <td key={s.key} className="py-1 pr-3 text-right">{r.values[s.key] ?? "—"}</td>)}
               </tr>
@@ -72,7 +72,7 @@ function Tooltip({ x, y, title, lines }: { x: number; y: number; title: string; 
   return (
     <div
       role="status"
-      className="pointer-events-none absolute z-10 min-w-32 -translate-x-1/2 -translate-y-full rounded-md border border-black/10 bg-background px-2.5 py-1.5 text-xs shadow-md dark:border-white/15"
+      className="pointer-events-none absolute z-10 min-w-32 -translate-x-1/2 -translate-y-full rounded-xl bg-surface/90 px-3 py-2 text-xs shadow-[var(--shadow-lift)] backdrop-blur-md"
       style={{ left: `${(x / W) * 100}%`, top: `calc(${y}% - 6px)` }}
     >
       <p className="font-medium">{title}</p>
@@ -156,7 +156,7 @@ export function LineChart({ rows, series, height = 220, caption }: { rows: Row[]
               {series.map((s) => {
                 const v = rows[hover].values[s.key];
                 return v === null || v === undefined ? null : (
-                  <circle key={s.key} cx={x(hover)} cy={y(v)} r="4" fill={s.color} stroke="var(--background)" strokeWidth="2" />
+                  <circle key={s.key} cx={x(hover)} cy={y(v)} r="4" fill={s.color} stroke="var(--surface)" strokeWidth="2" />
                 );
               })}
             </g>
@@ -210,7 +210,7 @@ export function StackedAreaChart({ rows, series, height = 220, caption }: { rows
     if (!idx.length) return null;
     const top = idx.map((i) => `${x(i).toFixed(1)},${y(upper(i)).toFixed(1)}`).join(" L");
     const bottom = [...idx].reverse().map((i) => `${x(i).toFixed(1)},${y(lower(i)).toFixed(1)}`).join(" L");
-    return <path key={s.key} d={`M${top} L${bottom} Z`} fill={s.color} fillOpacity="0.85" stroke="var(--background)" strokeWidth="2" strokeLinejoin="round" />;
+    return <path key={s.key} d={`M${top} L${bottom} Z`} fill={s.color} fillOpacity="0.85" stroke="var(--surface)" strokeWidth="2" strokeLinejoin="round" />;
   });
 
   return (

@@ -9,8 +9,8 @@ import { addLeave, deleteLeave } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-const input = "rounded-md border border-black/15 bg-transparent px-2 py-1.5 text-sm dark:border-white/20";
-const card = "space-y-3 rounded-lg border border-black/10 p-4 dark:border-white/10";
+const input = "field";
+const card = "ios-card space-y-3 p-4 sm:p-5";
 const DAY = 86_400_000;
 const leaveColor: Record<string, string> = {
   VACATION: "bg-sky-500/70",
@@ -79,11 +79,11 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">Team</h1>
+      <h1 className="text-[28px] font-bold tracking-tight sm:text-3xl">Team</h1>
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Roster &amp; workload</h2>
-        <div className="overflow-x-auto rounded-lg border border-black/10 dark:border-white/10">
+        <div className="ios-card overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-black/[0.03] dark:bg-white/[0.04]">
               <tr>
@@ -95,7 +95,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 <th className="px-3 py-2 text-right font-medium">Points</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-black/10 dark:divide-white/10">
+            <tbody className="divide-y divide-separator">
               {load.map(({ m, tickets, tasks, points, awayToday }) => (
                 <tr key={m.id}>
                   <td className="px-3 py-2">
@@ -137,7 +137,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
             <Link href={`/team?month=${next}`} className="underline">Next →</Link>
           </div>
         </div>
-        <div className="overflow-x-auto rounded-lg border border-black/10 dark:border-white/10">
+        <div className="ios-card overflow-x-auto">
           <table className="text-xs">
             <thead>
               <tr>
@@ -154,7 +154,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
             </thead>
             <tbody>
               {load.map(({ m, dueOn }) => (
-                <tr key={m.id} className="border-t border-black/5 dark:border-white/5">
+                <tr key={m.id} className="border-t border-separator">
                   <td className="sticky left-0 whitespace-nowrap bg-background px-2 py-1">{m.user.name.split(" ")[0]}</td>
                   {days.map((d) => {
                     const leave = onLeave(m.userId, d);
@@ -197,7 +197,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
               <label className="flex-1 text-xs opacity-80">To<input type="date" name="endDate" required className={`w-full ${input}`} /></label>
             </div>
             <input name="note" placeholder="Note (optional)" maxLength={200} className={`w-full ${input}`} aria-label="Note" />
-            <button className="rounded-md bg-foreground px-3 py-1.5 text-sm text-background">Add leave</button>
+            <button className="btn btn-primary">Add leave</button>
           </ActionForm>
         </div>
         <div className={card}>

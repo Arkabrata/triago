@@ -17,9 +17,9 @@ import { AdminButton, AdminForm, BulkImportForm } from "./forms";
 
 export const dynamic = "force-dynamic";
 
-const input = "w-full rounded-md border border-black/15 bg-transparent px-2 py-1.5 text-sm dark:border-white/20";
-const card = "space-y-3 rounded-lg border border-black/10 p-4 dark:border-white/10";
-const primary = "rounded-md bg-foreground px-3 py-1.5 text-sm text-background";
+const input = "field w-full";
+const card = "ios-card space-y-3 p-4 sm:p-5";
+const primary = "btn btn-primary";
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; show?: string }> }) {
   const ctx = await requireAdmin();
@@ -36,7 +36,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold">Admin</h1>
+        <h1 className="text-[28px] font-bold tracking-tight sm:text-3xl">Admin</h1>
         <p className="text-sm opacity-70">{ctx.workspace.name}</p>
       </header>
       <nav className="flex gap-2 text-sm">
@@ -44,7 +44,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <Link
             key={id}
             href={`/admin?tab=${id}`}
-            className={`rounded-full border px-3 py-1 ${tab === id ? "border-foreground bg-foreground text-background" : "border-black/15 dark:border-white/20"}`}
+            className={`chip ${tab === id ? "chip-active" : ""}`}
           >
             {label}
           </Link>
@@ -89,7 +89,7 @@ async function Users({ ws, query, showInactive, selfId }: { ws: string; query: s
 
   return (
     <div className="space-y-6">
-      <form className="flex flex-wrap gap-2" action="/admin">
+      <form className="ios-card flex flex-wrap items-center gap-2 p-2.5" action="/admin">
         <input type="hidden" name="tab" value="users" />
         {showInactive && <input type="hidden" name="show" value="inactive" />}
         <input name="q" defaultValue={query} placeholder="Search name, email, employee ID, phone, department or role" className={`${input} min-w-64 flex-1`} aria-label="Search users" />
@@ -189,7 +189,7 @@ async function Departments({ ws }: { ws: string }) {
             <AdminForm action={saveDepartment} className="flex gap-2">
               <input type="hidden" name="id" value={d.id} />
               <input name="name" defaultValue={d.name} required className={input} aria-label="Department name" />
-              <button className="rounded-md border border-black/15 px-3 text-sm dark:border-white/20">Rename</button>
+              <button className="btn btn-secondary">Rename</button>
             </AdminForm>
           </div>
           <span className="pt-2 text-xs opacity-60">{d._count.members} people</span>

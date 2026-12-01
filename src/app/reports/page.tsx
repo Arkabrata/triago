@@ -7,16 +7,16 @@ import { GroupedBarChart, HBarChart, LineChart, StackedAreaChart, type Series } 
 
 export const dynamic = "force-dynamic";
 
-const card = "space-y-3 rounded-lg border border-black/10 p-4 dark:border-white/10";
+const card = "ios-card space-y-3 p-4 sm:p-5";
 const PERIODS = [7, 30, 90] as const;
 const fmtDay = (d: Date) => d.toISOString().slice(5, 10);
 const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-lg border border-black/10 p-3 dark:border-white/10">
+    <div className="ios-card p-3.5">
       <p className="text-xs opacity-70">{label}</p>
-      <p className="text-2xl font-semibold tabular-nums">{value}</p>
+      <p className="text-[28px] font-bold tracking-tight sm:text-3xl tabular-nums">{value}</p>
       {hint && <p className="text-xs opacity-60">{hint}</p>}
     </div>
   );
@@ -56,13 +56,13 @@ export default async function ReportsPage({
   return (
     <div className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Reports</h1>
+        <h1 className="text-[28px] font-bold tracking-tight sm:text-3xl">Reports</h1>
         <nav className="flex gap-2 text-sm" aria-label="Period">
           {PERIODS.map((p) => (
             <Link
               key={p}
               href={link({ days: p })}
-              className={`rounded-full border px-3 py-1 ${days === p ? "border-foreground bg-foreground text-background" : "border-black/15 dark:border-white/20"}`}
+              className={`chip ${days === p ? "chip-active" : ""}`}
             >
               Last {p} days
             </Link>
@@ -126,7 +126,7 @@ export default async function ReportsPage({
               </thead>
               <tbody>
                 {r.slaByCategory.map((c) => (
-                  <tr key={c.category} className="border-t border-black/5 dark:border-white/10">
+                  <tr key={c.category} className="border-t border-separator">
                     <td className="py-1.5 pr-3">{c.category}</td>
                     <td className="py-1.5 pr-3 text-right">{c.resolved}</td>
                     <td className={`py-1.5 pr-3 text-right ${c.slaRate !== null && c.slaRate < 0.8 ? "text-red-700 dark:text-red-400" : ""}`}>
@@ -151,7 +151,7 @@ export default async function ReportsPage({
               <Link
                 key={p.key}
                 href={link({ project: p.key, sprint: undefined })}
-                className={`rounded-full border px-3 py-1 ${r.project?.key === p.key ? "border-foreground bg-foreground text-background" : "border-black/15 dark:border-white/20"}`}
+                className={`chip ${r.project?.key === p.key ? "chip-active" : ""}`}
               >
                 {p.key}
               </Link>
@@ -169,7 +169,7 @@ export default async function ReportsPage({
                   <Link
                     key={sprint.id}
                     href={link({ project: r.project!.key, sprint: sprint.id })}
-                    className={`rounded-full border px-3 py-1 ${r.sprintData!.sprint.id === sprint.id ? "border-foreground bg-foreground text-background" : "border-black/15 dark:border-white/20"}`}
+                    className={`chip ${r.sprintData!.sprint.id === sprint.id ? "chip-active" : ""}`}
                   >
                     {sprint.name}
                   </Link>

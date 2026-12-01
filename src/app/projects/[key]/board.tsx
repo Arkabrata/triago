@@ -101,8 +101,8 @@ export function Board({
                 e.preventDefault();
                 drop(status, null);
               }}
-              className={`flex min-h-64 min-w-60 flex-1 shrink-0 flex-col gap-2 rounded-lg bg-black/[0.03] p-2 dark:bg-white/[0.04] ${
-                over === `col:${status}` ? "ring-2 ring-indigo-400" : ""
+              className={`flex min-h-64 min-w-64 flex-1 shrink-0 flex-col gap-2 rounded-2xl bg-black/[0.035] p-2 dark:bg-white/[0.06] ${
+                over === `col:${status}` ? "bg-accent/10 ring-2 ring-accent/50" : ""
               }`}
             >
               <header className="flex items-center justify-between px-1 text-sm font-medium">
@@ -134,9 +134,9 @@ export function Board({
                     e.stopPropagation();
                     drop(status, t.id);
                   }}
-                  className={`group space-y-2 rounded-md border bg-background p-2.5 text-sm shadow-sm ${
-                    over === t.id ? "border-indigo-400" : "border-black/10 dark:border-white/10"
-                  } ${dragging === t.id ? "opacity-40" : ""} ${canEdit ? "cursor-grab" : ""}`}
+                  className={`group animate-rise relative space-y-2 rounded-xl bg-surface p-3 text-sm shadow-[var(--shadow-card)] hover:-translate-y-px hover:shadow-[var(--shadow-lift)] ${
+                    over === t.id ? "ring-2 ring-accent/60" : ""
+                  } ${dragging === t.id ? "scale-[0.97] opacity-40" : ""} ${canEdit ? "cursor-grab active:cursor-grabbing" : ""}`}
                 >
                   <Link href={`/projects/${projectKey}/tasks/${t.number}`} className="block hover:underline">
                     <span className="font-mono text-xs opacity-60">
@@ -147,26 +147,26 @@ export function Board({
                   {t.labels.length > 0 && (
                     <div className="flex flex-wrap gap-1">
                       {t.labels.map((l) => (
-                        <span key={l} className="rounded bg-indigo-500/10 px-1.5 text-xs text-indigo-700 dark:text-indigo-300">
+                        <span key={l} className="rounded-full bg-accent/10 px-2 text-xs text-accent">
                           {l}
                         </span>
                       ))}
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className={`rounded px-1.5 ${priorityStyle[t.priority]}`}>{t.priority.toLowerCase()}</span>
-                    {t.storyPoints !== null && <span className="rounded border border-black/10 px-1.5 dark:border-white/15">{t.storyPoints} pt</span>}
+                    <span className={`rounded-full px-2 ${priorityStyle[t.priority]}`}>{t.priority.toLowerCase()}</span>
+                    {t.storyPoints !== null && <span className="rounded-full bg-surface-2 px-2">{t.storyPoints} pt</span>}
                     {t.subtasksTotal > 0 && <span className="opacity-70">☑ {t.subtasksDone}/{t.subtasksTotal}</span>}
                     {t.waitingOn > 0 && <span className="text-red-600" title="Waiting on unfinished tasks">⛔ {t.waitingOn}</span>}
                     {t.dueDate && <span className={t.overdue ? "text-red-600" : "opacity-70"}>📅 {t.dueDate}</span>}
                     <span className="ml-auto truncate opacity-70">{t.assignees.join(", ")}</span>
                   </div>
                   {canEdit && (
-                    <div className="flex justify-between opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
-                      <button type="button" onClick={() => shift(t, -1)} disabled={status === "TODO"} className="text-xs disabled:invisible" aria-label={`Move ${projectKey}-${t.number} left`}>
+                    <div className="absolute top-2 right-2 flex gap-0.5 rounded-lg bg-surface-2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+                      <button type="button" onClick={() => shift(t, -1)} disabled={status === "TODO"} className="rounded-md px-1.5 py-0.5 text-xs hover:bg-surface-3 disabled:hidden" aria-label={`Move ${projectKey}-${t.number} left`}>
                         ←
                       </button>
-                      <button type="button" onClick={() => shift(t, 1)} disabled={status === "DONE"} className="text-xs disabled:invisible" aria-label={`Move ${projectKey}-${t.number} right`}>
+                      <button type="button" onClick={() => shift(t, 1)} disabled={status === "DONE"} className="rounded-md px-1.5 py-0.5 text-xs hover:bg-surface-3 disabled:hidden" aria-label={`Move ${projectKey}-${t.number} right`}>
                         →
                       </button>
                     </div>

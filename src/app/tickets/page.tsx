@@ -26,7 +26,7 @@ const VIEWS = [
   { id: "blocked", label: "Blocked" },
 ] as const;
 
-const select = "rounded-md border border-black/15 bg-transparent px-2 py-1.5 text-sm dark:border-white/20";
+const select = "field";
 
 export default async function TicketsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -79,25 +79,23 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-semibold">{role === "REQUESTER" ? "My requests" : "Tickets"}</h1>
+      <h1 className="text-[28px] font-bold tracking-tight sm:text-3xl">{role === "REQUESTER" ? "My requests" : "Tickets"}</h1>
 
-      <nav className="flex flex-wrap gap-2 text-sm">
+      <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 text-sm [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
         {VIEWS.map((v) => (
           <Link
             key={v.id}
             href={viewHref(v.id)}
-            className={`rounded-full border px-3 py-1 ${
-              (sp.view ?? "") === v.id ? "border-foreground bg-foreground text-background" : "border-black/15 dark:border-white/20"
-            }`}
+            className={`chip ${(sp.view ?? "") === v.id ? "chip-active" : ""}`}
           >
             {v.label}
           </Link>
         ))}
       </nav>
 
-      <form className="flex flex-wrap items-center gap-2" action="/tickets">
+      <form className="ios-card grid grid-cols-2 gap-2 p-2.5 md:flex md:flex-wrap md:items-center" action="/tickets">
         {sp.view && <input type="hidden" name="view" value={sp.view} />}
-        <input name="q" defaultValue={q} placeholder="Search title, description or #number" className={`${select} min-w-56 flex-1`} />
+        <input name="q" defaultValue={q} placeholder="Search title, description or #number" className={`${select} col-span-2 min-w-56 md:flex-1`} />
         <select name="status" defaultValue={status ?? ""} className={select} aria-label="Status">
           <option value="">Any status</option>
           {STATUSES.map((s) => <option key={s} value={s}>{statusLabel[s]}</option>)}
@@ -114,7 +112,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           <option value="">Anyone</option>
           {members.map((m) => <option key={m.userId} value={m.userId}>{m.user.name}</option>)}
         </select>
-        <button className="rounded-md bg-foreground px-3 py-1.5 text-sm text-background">Filter</button>
+        <button className="btn btn-primary col-span-2 md:col-span-1">Filter</button>
         {(q || status || priority || sp.category || sp.assignee) && (
           <Link href={viewHref(sp.view ?? "")} className="text-sm underline opacity-70">Clear</Link>
         )}
@@ -123,24 +121,29 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
       {tickets.length === 0 ? (
         <p className="opacity-70">No tickets match.</p>
       ) : (
-        <ul className="divide-y divide-black/10 rounded-lg border border-black/10 dark:divide-white/10 dark:border-white/10">
+        <ul className="ios-card divide-y divide-separator overflow-hidden">
           {tickets.map((t) => (
             <li key={t.id}>
-              <Link href={`/tickets/${t.number}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-black/5 dark:hover:bg-white/5">
-                <span className="font-mono text-sm opacity-60">#{t.number}</span>
-                <span className="min-w-0 flex-1 truncate">
-                  {t.isBlocked && <span title={t.blockedReason ?? "Blocked"}>⛔ </span>}
-                  {t.title}
+              {/* Phones: title on its own line, details below (like an iOS list). Wider screens: one row. */}
+              <Link href={`/tickets/${t.number}`} className="block px-4 py-3 hover:bg-surface-2 active:bg-surface-3 md:flex md:items-center md:gap-3">
+                <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                  <span className="shrink-0 font-mono text-[13px] text-muted">#{t.number}</span>
+                  <span className="truncate font-medium md:font-normal">
+                    {t.isBlocked && <span title={t.blockedReason ?? "Blocked"}>⛔ </span>}
+                    {t.title}
+                  </span>
                 </span>
-                {t.category && <span className="text-xs opacity-60">{t.category.name}</span>}
-                {t.labels.map((l) => (
-                  <span key={l.id} className="text-xs" style={{ color: l.color }}>{l.name}</span>
-                ))}
-                <SlaBadge ticket={t} />
-                <PriorityBadge priority={t.priority} />
-                <StatusBadge status={t.status} />
-                <span className="w-32 truncate text-right text-sm opacity-70">
-                  {t.assignees.length ? t.assignees.map((a) => a.name.split(" ")[0]).join(", ") : "Unassigned"}
+                <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 md:mt-0 md:flex-nowrap">
+                  {t.category && <span className="text-xs text-muted">{t.category.name}</span>}
+                  {t.labels.map((l) => (
+                    <span key={l.id} className="text-xs" style={{ color: l.color }}>{l.name}</span>
+                  ))}
+                  <SlaBadge ticket={t} />
+                  <PriorityBadge priority={t.priority} />
+                  <StatusBadge status={t.status} />
+                  <span className="ml-auto truncate text-right text-sm text-muted md:w-28">
+                    {t.assignees.length ? t.assignees.map((a) => a.name.split(" ")[0]).join(", ") : "Unassigned"}
+                  </span>
                 </span>
               </Link>
             </li>

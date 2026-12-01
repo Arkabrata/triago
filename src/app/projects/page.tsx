@@ -7,7 +7,7 @@ import { createProject } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-const input = "w-full rounded-md border border-black/15 bg-transparent px-3 py-2 text-sm dark:border-white/20";
+const input = "field w-full";
 
 export default async function ProjectsPage() {
   const { workspace, role } = await getCurrentContext();
@@ -19,7 +19,7 @@ export default async function ProjectsPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">Projects</h1>
+      <h1 className="text-[28px] font-bold tracking-tight sm:text-3xl">Projects</h1>
 
       {projects.length === 0 && <p className="opacity-70">No projects yet.</p>}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -31,14 +31,14 @@ export default async function ProjectsPage() {
             <Link
               key={p.id}
               href={`/projects/${p.key}`}
-              className="space-y-3 rounded-lg border border-black/10 p-4 hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
+              className="ios-card space-y-3 p-4 sm:p-5 hover:-translate-y-0.5 hover:shadow-[var(--shadow-lift)]"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-mono text-xs opacity-60">{p.key}</p>
                   <h2 className="font-semibold">{p.name}</h2>
                 </div>
-                <span className="rounded border border-black/10 px-2 py-0.5 text-xs dark:border-white/15">
+                <span className="rounded border border-separator px-2 py-0.5 text-xs">
                   {projectStatusLabel[p.status]}
                 </span>
               </div>
@@ -55,16 +55,16 @@ export default async function ProjectsPage() {
       </div>
 
       {role !== "REQUESTER" && (
-        <section className="max-w-lg space-y-3 rounded-lg border border-black/10 p-4 dark:border-white/10">
+        <section className="max-w-lg ios-card space-y-3 p-4 sm:p-5">
           <h2 className="font-semibold">New project</h2>
           <ActionForm action={createProject} className="space-y-3">
             <div className="flex gap-2">
               <input name="name" required placeholder="Website relaunch" className={input} aria-label="Project name" />
-              <input name="key" required placeholder="WEB" maxLength={6} className={`${input} w-28 uppercase`} aria-label="Project key" />
+              <input name="key" required placeholder="WEB" maxLength={6} className="field w-28 shrink-0 uppercase" aria-label="Project key" />
             </div>
             <textarea name="description" rows={2} placeholder="What is this project about?" className={input} aria-label="Description" />
             <p className="text-xs opacity-60">The key prefixes task ids, e.g. WEB-12.</p>
-            <button className="rounded-md bg-foreground px-3 py-1.5 text-sm text-background">Create project</button>
+            <button className="btn btn-primary">Create project</button>
           </ActionForm>
         </section>
       )}

@@ -9,7 +9,7 @@ import { Board, type BoardTask } from "./board";
 
 export const dynamic = "force-dynamic";
 
-const input = "rounded-md border border-black/15 bg-transparent px-2 py-1.5 text-sm dark:border-white/20";
+const input = "field";
 
 export default async function ProjectBoard({
   params,
@@ -80,7 +80,7 @@ export default async function ProjectBoard({
     <Link
       key={id}
       href={`/projects/${project.key}?sprint=${id}`}
-      className={`rounded-full border px-3 py-1 ${view === id ? "border-foreground bg-foreground text-background" : "border-black/15 dark:border-white/20"}`}
+      className={`chip ${view === id ? "chip-active" : ""}`}
     >
       {label}
     </Link>
@@ -93,7 +93,7 @@ export default async function ProjectBoard({
           <p className="text-sm opacity-60">
             <Link href="/projects" className="underline">Projects</Link> / {project.key}
           </p>
-          <h1 className="text-2xl font-semibold">{project.name}</h1>
+          <h1 className="text-[28px] font-bold tracking-tight sm:text-3xl">{project.name}</h1>
           {project.description && <p className="max-w-2xl text-sm opacity-70">{project.description}</p>}
           <p className="text-xs opacity-60">Owner {project.owner.name}</p>
         </div>
@@ -126,7 +126,7 @@ export default async function ProjectBoard({
       <Board projectKey={project.key} tasks={boardTasks} canEdit={canEdit} quickAdd={quickAdd} />
 
       {canEdit && (
-        <details className="max-w-xl rounded-lg border border-black/10 p-4 dark:border-white/10">
+        <details className="max-w-xl ios-card p-4 sm:p-5">
           <summary className="cursor-pointer font-medium">New sprint</summary>
           <ActionForm action={createSprint.bind(null, project.key)} className="mt-3 space-y-2">
             <input name="name" required placeholder={`Sprint ${project.sprints.length + 1}`} className={`w-full ${input}`} aria-label="Sprint name" />
@@ -139,7 +139,7 @@ export default async function ProjectBoard({
                 End <input type="date" name="endDate" required className={`w-full ${input}`} />
               </label>
             </div>
-            <button className="rounded-md bg-foreground px-3 py-1.5 text-sm text-background">Create sprint</button>
+            <button className="btn btn-primary">Create sprint</button>
           </ActionForm>
         </details>
       )}

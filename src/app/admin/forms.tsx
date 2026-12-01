@@ -8,7 +8,7 @@ type Action = (prev: AdminState, fd: FormData) => Promise<AdminState>;
 function TempPassword({ state }: { state: AdminState }) {
   if (!state.tempPassword) return null;
   return (
-    <div className="mt-2 space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+    <div className="mt-2 space-y-1 rounded-xl bg-amber-500/12 ring-1 ring-amber-500/25 p-3 text-sm">
       <p className="font-medium">Temporary password for {state.tempPassword.email}</p>
       <code className="block select-all rounded bg-black/5 px-2 py-1 dark:bg-white/10">{state.tempPassword.password}</code>
       <p className="text-xs opacity-70">Share it privately. It&apos;s shown only once, and they&apos;ll be asked to change it after signing in.</p>
@@ -64,7 +64,7 @@ export function BulkImportForm({ action }: { action: Action }) {
     <div className="space-y-3">
       <form action={formAction} className="flex flex-wrap items-center gap-2">
         <input type="file" name="file" required accept=".csv,.xlsx" className="text-sm" aria-label="People file" />
-        <button disabled={pending} className="rounded-md bg-foreground px-3 py-1.5 text-sm text-background disabled:opacity-50">
+        <button disabled={pending} className="btn btn-primary">
           {pending ? "Importing…" : "Import"}
         </button>
       </form>
@@ -81,7 +81,7 @@ export function BulkImportForm({ action }: { action: Action }) {
             </ul>
           )}
           {r.passwords.length > 0 && (
-            <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
+            <div className="space-y-1 rounded-xl bg-amber-500/12 ring-1 ring-amber-500/25 p-3">
               <p className="font-medium">Temporary passwords (shown once, copy them now)</p>
               <table className="w-full text-left">
                 <tbody>
