@@ -4,7 +4,7 @@
 
 <h1 align="center">Triago</h1>
 
-<p align="center"><strong>Open-source, self-hostable ticketing with an AI triage agent, MCP server and team connectors.</strong></p>
+<p align="center"><strong>Open-source, self-hostable IT helpdesk and project tracker with an AI triage agent, MCP server and team connectors.</strong></p>
 
 <p align="center">
   <a href="https://github.com/Arkabrata/triago/actions/workflows/ci.yml"><img src="https://github.com/Arkabrata/triago/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -17,20 +17,37 @@
 
 > The demo resets every night. Connectors are turned off there. To try the AI triage agent, sign up for your own workspace and add your Anthropic API key in **Settings**.
 
-Triago is a lightweight help desk and issue tracker for small teams. Every new ticket goes through an **AI triage workflow** that looks for duplicates, sets priority and labels, suggests an assignee and drafts a first reply. You can also manage tickets by chatting with **Claude, ChatGPT or Grok** through Triago's built-in **MCP server**, and send activity to **Slack, Microsoft Teams, Zoom, Google Meet** or any webhook.
+Triago is a help desk and project tracker for a team that supports the rest of an organisation: tickets with SLAs, Kanban boards with sprints, team leave, notifications and reports. Every new ticket goes through an **AI triage workflow** that looks for duplicates, sets priority and labels, suggests an assignee and drafts a first reply. You can also manage tickets by chatting with **Claude, ChatGPT or Grok** through Triago's built-in **MCP server**, and send activity to **Slack, Microsoft Teams, Zoom, Google Meet** or any webhook.
 
 > 🚧 Early development. See the [roadmap](#roadmap) and feel free to pick up an issue.
 
 ## Features
 
-- **Tickets**: per-workspace numbers, status, priority, labels, assignees, comments and an append-only activity log
-- **Sign-in**: email and password, or **Sign in with GitHub** (Auth.js)
-- **Workspaces** with roles (admin, agent, requester)
-- **AI triage agent** (Claude): finds duplicates, sets priority and labels, suggests an assignee, drafts a reply
-- **MCP server** so AI assistants can list, read, create and update tickets
+**Tickets**
+- Categories with SLA hours, live SLA state (on track, due soon, overdue, met, missed)
+- Time tracking: wait before work, work time, total time, and delay against a committed start
+- Statuses: Open, Assigned, In progress, On hold, Resolved, Closed, Reopened
+- Multiple assignees, an optional approver, a blocked flag with reason and expected date
+- Image and PDF attachments; views for open work, assigned to me, unassigned, overdue and blocked; search and filters
+
+**Projects**
+- Projects with keys (WEB-12), drag-and-drop Kanban board, sprints with goals, story points
+- Subtask checklists, task dependencies with loop detection, labels, due dates, comments and history
+
+**People and teams**
+- Roles: Admin, Team lead, Team member, Employee (employees see only their own requests)
+- User admin with search, temporary passwords, deactivation; departments; CSV/Excel bulk upload
+- Team roster with skills and workload, leave booking, a monthly team calendar
+
+**Notifications and reports**
+- In-app bell, email (Resend) and browser push (Web Push) for the people involved in each change
+- Reports: SLA and resolution time by category, workload, burndown, velocity and cumulative flow, all replayed from task history
+
+**AI and integrations**
+- **AI triage agent** (Claude): finds duplicates, sets priority, category and labels, suggests an assignee, drafts a reply
+- **MCP server** so Claude, ChatGPT or Grok can work tickets and project boards by chat
 - **Connectors**: Slack, Microsoft Teams, signed webhooks, Zoom meetings, Google Meet and Teams meeting links
-- **Personal API tokens** (stored as SHA-256 hashes) and **encrypted connector secrets** (AES-256-GCM)
-- One-command Postgres via Docker Compose
+- Sign in with email and password or GitHub; hashed API tokens; encrypted connector secrets
 
 ## How it fits together
 
@@ -97,6 +114,8 @@ All settings are environment variables. See [.env.example](.env.example).
 | `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | optional | Turn on Sign in with GitHub |
 | `ANTHROPIC_API_KEY` | optional | Server-wide key for AI triage. Workspaces can also bring their own key in Settings |
 | `TRIAGO_AI_MODEL` | optional | Overrides the triage model (default `claude-opus-5-5`) |
+| `EMAIL_API_KEY`, `EMAIL_FROM` | optional | Email notifications through [Resend](https://resend.com) (off in demo mode) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | optional | Browser push notifications. Generate keys with `node --input-type=module -e 'import { generateVAPIDKeys } from "web-push"; console.log(generateVAPIDKeys())'` |
 | `DEMO_MODE` | optional | `true` for a public demo: blocks outbound connectors, keeps API keys out of the shared demo workspace, shows the demo login |
 | `CRON_SECRET` | demo only | Protects the nightly demo reset at `/api/cron/reset` (scheduled in `vercel.json`) |
 
@@ -122,7 +141,7 @@ Triago is a [Model Context Protocol](https://modelcontextprotocol.io) server at 
 | **ChatGPT** | Settings → Apps & Connectors → Advanced → Developer mode → Create, URL `<APP_URL>/api/mcp/<TOKEN>`, authentication: none |
 | **Grok (xAI API)** | Remote MCP tool with `server_url: "<APP_URL>/api/mcp"` and `authorization: "Bearer <TOKEN>"` |
 
-**Tools:** `list_tickets`, `get_ticket`, `create_ticket`, `update_ticket`, `add_comment`, `list_members`, plus `search` and `fetch` in the format ChatGPT connectors expect.
+**Tools:** `list_tickets`, `get_ticket`, `create_ticket`, `update_ticket`, `add_comment`, `list_categories`, `list_members`, `list_projects`, `list_tasks`, `create_task`, `update_task`, plus `search` and `fetch` in the format ChatGPT connectors expect. Tools act as the token's owner and follow their role (employees only see their own requests).
 
 - ChatGPT, Claude on the web and Grok connect from the internet, so Triago has to be on a public https URL (deployed, or exposed through a tunnel such as ngrok). Claude Code and other local clients can use `localhost`.
 - `/api/mcp/<TOKEN>` is for clients that can't send headers. Treat that URL like a password, and revoke the token in Settings if it leaks.
@@ -148,6 +167,7 @@ Events: `ticket.created`, `ticket.updated`, `ticket.commented`, `ticket.triaged`
 | `npm run dev` | Start the dev server |
 | `npm run build` | Production build |
 | `npm run lint` / `npm run typecheck` | Static checks |
+| `npm test` | Unit tests (report calculations) |
 | `npm run db:up` | Start Postgres in Docker |
 | `npm run db:migrate` | Apply Prisma migrations |
 | `npm run db:seed` | Load demo data |
@@ -159,15 +179,14 @@ Next.js 16 (App Router, Server Actions) · TypeScript · PostgreSQL · Prisma 7 
 
 ## Roadmap
 
-- [x] Ticket CRUD, comments, activity log
-- [x] Email/password and GitHub sign-in
-- [x] AI triage agent (duplicates, priority, labels, assignee, draft reply)
-- [x] MCP server for Claude, ChatGPT and Grok
-- [x] Slack, Teams, webhook, Zoom and Google Meet connectors
-- [ ] Workspace invites and Google sign-in
+- [x] Tickets with SLAs, time tracking, attachments
+- [x] Projects, Kanban, sprints, dependencies
+- [x] Roles, user admin, departments, bulk upload, leave
+- [x] Notifications (in-app, email, push) and reports
+- [x] AI triage agent, MCP server, Slack/Teams/Zoom/webhook connectors
+- [ ] Business-hours SLA calendars
+- [ ] Workspace invites, Google sign-in and SSO
 - [ ] OAuth for the MCP server (instead of tokens)
-- [ ] Kanban board view and full-text search
-- [ ] SLA timers and breach alerts
 - [ ] Email-to-ticket
 - [ ] Production Dockerfile and one-click deploy
 

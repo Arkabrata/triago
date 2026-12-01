@@ -48,6 +48,8 @@ model User {
   githubId    String?      @unique
   /// Set for accounts created by an admin with a temporary password.
   mustChangePassword Boolean @default(false)
+  /// Send ticket and task updates by email (when email is configured).
+  emailNotifications Boolean @default(true)
   createdAt   DateTime     @default(now())
   memberships Membership[]
   reported    Ticket[]     @relation("Reporter")
@@ -61,6 +63,8 @@ model User {
   taskEvents    TaskEvent[]
   leaves        Leave[]      @relation("LeaveOwner")
   leavesCreated Leave[]      @relation("LeaveCreator")
+  notifications Notification[]
+  pushSubscriptions PushSubscription[]
   comments    Comment[]
   activities  Activity[]
   apiTokens   ApiToken[]
@@ -78,6 +82,7 @@ model Workspace {
   projects    Project[]
   departments Department[]
   leaves      Leave[]
+  notifications Notification[]
   apiTokens   ApiToken[]
   integrations Integration[]
   /// Run the AI triage workflow on new tickets (needs ANTHROPIC_API_KEY).
@@ -389,4 +394,31 @@ model Leave {
   workspaceId String
 
   @@index([workspaceId, startDate])
+}
+
+/// In-app notification shown under the bell.
+model Notification {
+  id          String    @id @default(cuid())
+  title       String
+  body        String    @default("")
+  url         String
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+
+  @@index([userId, readAt, createdAt])
+}
+
+/// A browser that opted in to Web Push notifications.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
 }

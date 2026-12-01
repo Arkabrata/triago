@@ -17,6 +17,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     ? await db.membership.findFirst({ where: { userId: user.id, active: true }, select: { role: true } })
     : null;
   const role = membership?.role;
+  const unread = user ? await db.notification.count({ where: { userId: user.id, readAt: null } }) : 0;
 
   return (
     <html lang="en">
@@ -45,9 +46,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                   Projects
                 </Link>
                 {role && role !== "REQUESTER" && (
-                  <Link href="/team" className="text-sm opacity-80 hover:opacity-100">
-                    Team
-                  </Link>
+                  <>
+                    <Link href="/team" className="text-sm opacity-80 hover:opacity-100">
+                      Team
+                    </Link>
+                    <Link href="/reports" className="text-sm opacity-80 hover:opacity-100">
+                      Reports
+                    </Link>
+                  </>
                 )}
                 {role === "ADMIN" && (
                   <Link href="/admin" className="text-sm opacity-80 hover:opacity-100">
@@ -58,6 +64,21 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                   Settings
                 </Link>
                 <div className="ml-auto flex items-center gap-4">
+                  <Link
+                    href="/notifications"
+                    className="relative text-sm opacity-80 hover:opacity-100"
+                    aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                    </svg>
+                    {unread > 0 && (
+                      <span className="absolute -right-2 -top-1.5 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">
+                        {unread > 99 ? "99+" : unread}
+                      </span>
+                    )}
+                  </Link>
                   <Link href="/account" className="hidden text-sm opacity-70 hover:opacity-100 sm:inline">
                     {user.name}
                   </Link>

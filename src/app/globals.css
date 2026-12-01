@@ -22,3 +22,25 @@ body {
   color: var(--foreground);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
+
+/* Chart tokens: validated categorical palette (light and dark steps). */
+:root {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --chart-grid: rgb(0 0 0 / 0.08);
+  --chart-axis: rgb(0 0 0 / 0.55);
+  --chart-neutral: #8a8984;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --chart-grid: rgb(255 255 255 / 0.1);
+    --chart-axis: rgb(255 255 255 / 0.6);
+    --chart-neutral: #8f8e88;
+  }
+}

@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { db } from "./db";
+import { notifyUsers } from "./notifications";
 import type { ActorContext } from "./context";
 import { PRIORITIES } from "./tickets";
 import { PROJECT_STATUSES, STORY_POINTS, TASK_STATUSES, WORK_TYPES, taskStatusLabel } from "./projects";
@@ -12,6 +14,29 @@ import type { Prisma } from "@/generated/prisma/client";
  */
 
 export class ProjectError extends Error {}
+
+/** Tells the people on a task what changed (after the response is sent). */
+function notifyTask(
+  ctx: ActorContext,
+  task: { id: string; number: number; title: string },
+  projectKey: string,
+  message: string,
+  extra: string[] = [],
+) {
+  after(async () => {
+    const people = await db.task.findUnique({
+      where: { id: task.id },
+      select: { reporterId: true, assignees: { select: { id: true } } },
+    });
+    if (!people) return;
+    await notifyUsers(
+      ctx.workspace.id,
+      [people.reporterId, ...people.assignees.map((a) => a.id), ...extra],
+      { title: `${projectKey}-${task.number} ${task.title}`, body: `${ctx.user.name}: ${message}`, path: `/projects/${projectKey}/tasks/${task.number}` },
+      { exclude: ctx.user.id },
+    );
+  });
+}
 
 /** Requesters can view projects; everyone else can change them. */
 function requireContributor(ctx: ActorContext) {
@@ -125,7 +150,7 @@ export async function createTask(ctx: ActorContext, projectKey: string, raw: z.i
   const assignees = await resolveMembers(ctx.workspace.id, data.assigneeEmails ?? []);
   const position = await bottomPosition(project.id, data.status);
 
-  return db.$transaction(async (tx) => {
+  const created = await db.$transaction(async (tx) => {
     const last = await tx.task.findFirst({ where: { projectId: project.id }, orderBy: { number: "desc" }, select: { number: true } });
     return tx.task.create({
       data: {
@@ -154,6 +179,8 @@ export async function createTask(ctx: ActorContext, projectKey: string, raw: z.i
       },
     });
   });
+  if (assignees.length) notifyTask(ctx, created, project.key, "assigned you a new task");
+  return created;
 }
 
 export async function updateTask(ctx: ActorContext, projectKey: string, number: number, raw: z.input<typeof taskUpdateInput>) {
@@ -186,11 +213,20 @@ export async function updateTask(ctx: ActorContext, projectKey: string, number: 
     // Logged as scope change when a sprint gains or loses work.
     events.push({ type: "sprint", actor, data: { from: task.sprintId, to: patch.sprintId || null, points: task.storyPoints } });
   }
+  let added: string[] = [];
   if (patch.assigneeEmails !== undefined) {
     const users = await resolveMembers(ctx.workspace.id, patch.assigneeEmails);
+    const before = await db.task.findUnique({ where: { id: task.id }, select: { assignees: { select: { id: true } } } });
+    added = users.map((u) => u.id).filter((id) => !before?.assignees.some((a) => a.id === id));
     data.assignees = { set: users.map((u) => ({ id: u.id })) };
   }
-  return db.task.update({ where: { id: task.id }, data: { ...data, events: { create: events } } });
+  const updated = await db.task.update({ where: { id: task.id }, data: { ...data, events: { create: events } } });
+  if (patch.status !== undefined && patch.status !== task.status) {
+    notifyTask(ctx, updated, project.key, `moved it to ${taskStatusLabel[patch.status]}`);
+  } else if (added.length) {
+    notifyTask(ctx, updated, project.key, "assigned you to this task", added);
+  }
+  return updated;
 }
 
 /**
@@ -222,6 +258,10 @@ export async function moveTask(ctx: ActorContext, taskId: string, status: (typeo
   }
 
   const statusChanged = status !== task.status;
+  if (statusChanged) {
+    const project = await db.project.findUnique({ where: { id: task.projectId }, select: { key: true } });
+    if (project) notifyTask(ctx, task, project.key, `moved it to ${taskStatusLabel[status]}`);
+  }
   return db.task.update({
     where: { id: task.id },
     data: {
@@ -295,7 +335,9 @@ export async function removeDependency(ctx: ActorContext, projectKey: string, nu
 export async function addTaskComment(ctx: ActorContext, projectKey: string, number: number, body: string) {
   const { task } = await findTask(ctx, projectKey, number);
   const clean = z.string().trim().min(1, "Comment can't be empty").max(10_000).parse(body);
-  return db.taskComment.create({ data: { body: clean, taskId: task.id, authorId: ctx.user.id } });
+  const comment = await db.taskComment.create({ data: { body: clean, taskId: task.id, authorId: ctx.user.id } });
+  notifyTask(ctx, task, projectKey.toUpperCase(), `commented: ${clean.slice(0, 200)}`);
+  return comment;
 }
 
 export const describeStatus = (s: (typeof TASK_STATUSES)[number]) => taskStatusLabel[s];

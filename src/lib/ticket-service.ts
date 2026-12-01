@@ -5,6 +5,7 @@ import { appUrl } from "./app-url";
 import type { ActorContext } from "./context";
 import type { TicketEvent, TicketEventType } from "./events";
 import { getAnthropicKey, notify } from "./integrations";
+import { managerIds, notifyUsers } from "./notifications";
 import { PRIORITIES, STATUSES, isDone, statusLabel, type Status } from "./tickets";
 import type { Prisma, Ticket } from "@/generated/prisma/client";
 
@@ -53,12 +54,18 @@ export function visibleTickets(ctx: ActorContext): Prisma.TicketWhereInput {
   return { ...base, OR: [{ reporterId: ctx.user.id }, { approverId: ctx.user.id }] };
 }
 
-/** Runs after the response is sent, so slow connectors never block the user. */
-function emit(type: TicketEventType, ticket: Ticket, actor: string, summary: string, details?: Record<string, unknown>) {
+type Actor = { id: string | null; name: string };
+
+/**
+ * Runs after the response is sent, so slow connectors never block the user:
+ * posts to Slack/Teams/webhooks and notifies the people involved (in-app,
+ * email, push). The person who made the change isn't notified about it.
+ */
+function emit(type: TicketEventType, ticket: Ticket, actor: Actor, summary: string, details?: Record<string, unknown>) {
   const event: TicketEvent = {
     type,
     workspaceId: ticket.workspaceId,
-    actor,
+    actor: actor.name,
     summary,
     details,
     ticket: {
@@ -69,7 +76,26 @@ function emit(type: TicketEventType, ticket: Ticket, actor: string, summary: str
       url: appUrl(`/tickets/${ticket.number}`),
     },
   };
-  after(() => notify(event));
+  after(async () => {
+    await notify(event);
+    const people = await db.ticket.findUnique({
+      where: { id: ticket.id },
+      select: { reporterId: true, approverId: true, assignees: { select: { id: true } } },
+    });
+    if (!people) return;
+    const assignees = people.assignees.map((a) => a.id);
+    const recipients =
+      type === "ticket.created"
+        ? // New work goes to whoever it's assigned to, or to the managers who triage the queue.
+          assignees.length ? assignees : await managerIds(ticket.workspaceId)
+        : [people.reporterId, people.approverId, ...assignees];
+    await notifyUsers(
+      ticket.workspaceId,
+      recipients,
+      { title: `#${ticket.number} ${ticket.title}`, body: `${actor.name}: ${summary}`, path: `/tickets/${ticket.number}` },
+      { exclude: actor.id },
+    );
+  });
 }
 
 export async function findTicket(ctx: ActorContext, number: number) {
@@ -135,7 +161,7 @@ export async function createTicket(ctx: ActorContext, raw: z.input<typeof create
     });
   });
 
-  emit("ticket.created", ticket, ctx.user.name, `New ${ticket.priority.toLowerCase()} priority ticket${category ? ` (${category.name})` : ""}`);
+  emit("ticket.created", ticket, { id: ctx.user.id, name: ctx.user.name }, `New ${ticket.priority.toLowerCase()} priority ticket${category ? ` (${category.name})` : ""}`);
 
   if (ctx.workspace.aiTriageEnabled && (await getAnthropicKey(ws))) {
     // Imported lazily so the Anthropic SDK only loads when triage is on.
@@ -239,7 +265,7 @@ export async function updateTicket(ctx: ActorContext, number: number, raw: z.inp
       ...(changes.length ? { activities: { create: { type: "updated", data: { changes }, actorId: ctx.user.id } } } : {}),
     },
   });
-  if (changes.length) emit("ticket.updated", ticket, ctx.user.name, `Updated: ${changes.join(", ")}`);
+  if (changes.length) emit("ticket.updated", ticket, { id: ctx.user.id, name: ctx.user.name }, `Updated: ${changes.join(", ")}`);
   return ticket;
 }
 
@@ -253,7 +279,7 @@ export async function addComment(ctx: ActorContext, number: number, rawBody: str
       activities: { create: { type: "commented", actorId: ctx.user.id } },
     },
   });
-  emit("ticket.commented", ticket, ctx.user.name, `New comment: ${body.slice(0, 280)}`);
+  emit("ticket.commented", ticket, { id: ctx.user.id, name: ctx.user.name }, `New comment: ${body.slice(0, 280)}`);
   return ticket;
 }
 
@@ -303,7 +329,7 @@ export async function setMeetingUrl(ctx: ActorContext, number: number, rawUrl: s
       activities: { create: { type: "meeting", data: { provider, url: url.toString() }, actorId: ctx.user.id } },
     },
   });
-  emit("ticket.meeting", ticket, ctx.user.name, `${provider} meeting started: ${url}`);
+  emit("ticket.meeting", ticket, { id: ctx.user.id, name: ctx.user.name }, `${provider} meeting started: ${url}`);
   return ticket;
 }
 
@@ -341,6 +367,6 @@ export async function applyTriage(
     },
   });
   const dup = result.duplicateOf ? ` Possible duplicate of #${result.duplicateOf}.` : "";
-  emit("ticket.triaged", ticket, "Triago AI", `AI triage: ${result.summary}${dup}`);
+  emit("ticket.triaged", ticket, { id: null, name: "Triago AI" }, `AI triage: ${result.summary}${dup}`);
   return ticket;
 }
