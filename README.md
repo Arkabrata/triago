@@ -11,6 +11,12 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license" /></a>
 </p>
 
+<p align="center">
+  <a href="https://triago-pink.vercel.app"><strong>▶ Live demo</strong></a> · sign in with <code>admin@triago.dev</code> / <code>triago-demo</code>
+</p>
+
+> The demo resets every night. Connectors are turned off there. To try the AI triage agent, sign up for your own workspace and add your Anthropic API key in **Settings**.
+
 Triago is a lightweight help desk and issue tracker for small teams. Every new ticket goes through an **AI triage workflow** that looks for duplicates, sets priority and labels, suggests an assignee and drafts a first reply. You can also manage tickets by chatting with **Claude, ChatGPT or Grok** through Triago's built-in **MCP server**, and send activity to **Slack, Microsoft Teams, Zoom, Google Meet** or any webhook.
 
 > 🚧 Early development. See the [roadmap](#roadmap) and feel free to pick up an issue.
