@@ -15,7 +15,7 @@
   <a href="https://triago-pink.vercel.app"><strong>▶ Live demo</strong></a> · sign in with <code>admin@triago.dev</code> / <code>triago-demo</code>
 </p>
 
-> The demo resets every night. Connectors are turned off there. To try the AI triage agent, sign up for your own workspace and add your Anthropic API key in **Settings**.
+> The demo deploys automatically from `main` on every push and resets every night. Connectors are turned off there. To try the AI triage agent, sign up for your own workspace and add your Anthropic API key in **Settings**.
 
 Triago is a help desk and project tracker for a team that supports the rest of an organisation: tickets with SLAs, Kanban boards with sprints, team leave, notifications and reports. Every new ticket goes through an **AI triage workflow** that looks for duplicates, sets priority and labels, suggests an assignee and drafts a first reply. You can also manage tickets by chatting with **Claude, ChatGPT or Grok** through Triago's built-in **MCP server**, and send activity to **Slack, Microsoft Teams, Zoom, Google Meet** or any webhook.
 
