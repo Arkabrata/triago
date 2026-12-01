@@ -200,7 +200,7 @@ export default async function ReportsPage({
                   }))}
                 />
               </div>
-              <div className={`${card} lg:col-span-2`}>
+              <div className={card}>
                 <h3 className="font-semibold">Velocity</h3>
                 <p className="text-xs opacity-70">Points planned at the start of each sprint vs points finished by its end.</p>
                 <GroupedBarChart
