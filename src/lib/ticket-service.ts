@@ -41,8 +41,17 @@ export const updateInput = z.object({
   committedStartAt: z.coerce.date().nullable().optional(),
 });
 
-const MANAGER_ROLES = ["ADMIN", "TEAM_LEAD"];
-const canManage = (ctx: ActorContext) => MANAGER_ROLES.includes(ctx.role);
+const canManageTickets = (ctx: ActorContext) => ctx.role === "ADMIN" || ctx.role === "TEAM_LEAD";
+
+/**
+ * Which tickets this person may see. Employees (requesters) see only tickets
+ * they raised or are the approver on; everyone else sees the whole workspace.
+ */
+export function visibleTickets(ctx: ActorContext): Prisma.TicketWhereInput {
+  const base: Prisma.TicketWhereInput = { workspaceId: ctx.workspace.id };
+  if (ctx.role !== "REQUESTER") return base;
+  return { ...base, OR: [{ reporterId: ctx.user.id }, { approverId: ctx.user.id }] };
+}
 
 /** Runs after the response is sent, so slow connectors never block the user. */
 function emit(type: TicketEventType, ticket: Ticket, actor: string, summary: string, details?: Record<string, unknown>) {
@@ -64,9 +73,7 @@ function emit(type: TicketEventType, ticket: Ticket, actor: string, summary: str
 }
 
 export async function findTicket(ctx: ActorContext, number: number) {
-  const ticket = await db.ticket.findUnique({
-    where: { workspaceId_number: { workspaceId: ctx.workspace.id, number } },
-  });
+  const ticket = await db.ticket.findFirst({ where: { ...visibleTickets(ctx), number } });
   if (!ticket) throw new TicketError(`Ticket #${number} not found.`);
   return ticket;
 }
@@ -152,12 +159,17 @@ function statusSideEffects(current: Ticket, next: Status, now: Date): Prisma.Tic
 
 export async function updateTicket(ctx: ActorContext, number: number, raw: z.input<typeof updateInput>) {
   const patch = updateInput.parse(raw);
-  const current = await db.ticket.findUnique({
-    where: { workspaceId_number: { workspaceId: ctx.workspace.id, number } },
+  const current = await db.ticket.findFirst({
+    where: { ...visibleTickets(ctx), number },
     include: { assignees: true, approver: true, category: true },
   });
   if (!current) throw new TicketError(`Ticket #${number} not found.`);
-  if (patch.committedStartAt !== undefined && !canManage(ctx)) {
+  if (ctx.role === "REQUESTER") {
+    // Employees can name an approver on their own request; the team handles the rest.
+    const changed = Object.entries(patch).filter(([k, v]) => v !== undefined && k !== "approverEmail");
+    if (changed.length) throw new TicketError("Only the support team can change a ticket's status, priority or assignees.");
+  }
+  if (patch.committedStartAt !== undefined && !canManageTickets(ctx)) {
     throw new TicketError("Only admins and team leads can set the committed start.");
   }
 

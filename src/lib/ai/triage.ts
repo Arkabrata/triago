@@ -32,7 +32,7 @@ export async function triageTicket(ticketId: string) {
         include: {
           labels: true,
           categories: { where: { active: true } },
-          memberships: { where: { role: { in: ["ADMIN", "AGENT"] } }, include: { user: true } },
+          memberships: { where: { role: { in: ["ADMIN", "TEAM_LEAD", "AGENT"] }, active: true }, include: { user: true } },
         },
       },
     },

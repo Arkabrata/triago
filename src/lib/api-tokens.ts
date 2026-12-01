@@ -31,7 +31,7 @@ export async function authenticateApiToken(token: string | null | undefined): Pr
   const membership = await db.membership.findUnique({
     where: { userId_workspaceId: { userId: row.userId, workspaceId: row.workspaceId } },
   });
-  if (!membership) return null; // user was removed from the workspace
+  if (!membership?.active) return null; // removed or deactivated
 
   // Don't write on every request; once a minute is enough.
   if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 60_000) {

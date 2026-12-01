@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getCurrentContext } from "@/lib/session";
 import { PRIORITIES, STATUSES, statusLabel, type Priority, type Status } from "@/lib/tickets";
 import { PriorityBadge, SlaBadge, StatusBadge } from "@/components/badges";
+import { visibleTickets } from "@/lib/ticket-service";
 import type { Prisma } from "@/generated/prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -29,14 +30,14 @@ const select = "rounded-md border border-black/15 bg-transparent px-2 py-1.5 tex
 
 export default async function TicketsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const { workspace, user } = await getCurrentContext();
+  const ctx = await getCurrentContext();
+  const { workspace, user, role } = ctx;
   const status = STATUSES.includes(sp.status as Status) ? (sp.status as Status) : undefined;
   const priority = PRIORITIES.includes(sp.priority as Priority) ? (sp.priority as Priority) : undefined;
   const q = sp.q?.trim().slice(0, 100);
   const notDone: Prisma.TicketWhereInput = { status: { notIn: ["RESOLVED", "CLOSED"] } };
 
-  const where: Prisma.TicketWhereInput = {
-    workspaceId: workspace.id,
+  const filters: Prisma.TicketWhereInput = {
     status,
     priority,
     ...(sp.category ? { categoryId: sp.category } : {}),
@@ -56,6 +57,9 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
     ...(sp.view === "overdue" ? { ...notDone, slaDueAt: { lt: new Date() } } : {}),
     ...(sp.view === "blocked" ? { ...notDone, isBlocked: true } : {}),
   };
+  // Visibility (employees see only their own requests) and filters are ANDed
+  // so a filter's OR can never widen what someone may see.
+  const where: Prisma.TicketWhereInput = { AND: [visibleTickets(ctx), filters] };
 
   const [tickets, categories, members] = await Promise.all([
     db.ticket.findMany({
@@ -65,7 +69,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
       take: 200,
     }),
     db.category.findMany({ where: { workspaceId: workspace.id }, orderBy: { name: "asc" } }),
-    db.membership.findMany({ where: { workspaceId: workspace.id }, include: { user: true } }),
+    db.membership.findMany({ where: { workspaceId: workspace.id, active: true }, include: { user: true } }),
   ]);
 
   const viewHref = (view: string) => {
@@ -75,7 +79,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-semibold">Tickets</h1>
+      <h1 className="text-2xl font-semibold">{role === "REQUESTER" ? "My requests" : "Tickets"}</h1>
 
       <nav className="flex flex-wrap gap-2 text-sm">
         {VIEWS.map((v) => (

@@ -89,15 +89,20 @@ export function createMcpServer(ctx: ActorContext) {
     safe(async ({ status, priority, query, overdue, limit }) => {
       const rows = await db.ticket.findMany({
         where: {
-          workspaceId: ws,
+          ...tickets.visibleTickets(ctx),
           status,
           priority,
           ...(overdue ? { slaDueAt: { lt: new Date() }, status: { notIn: ["RESOLVED", "CLOSED"] } } : {}),
+          // Wrapped in AND so it can't overwrite the visibility OR above.
           ...(query
             ? {
-                OR: [
-                  { title: { contains: query, mode: "insensitive" } },
-                  { description: { contains: query, mode: "insensitive" } },
+                AND: [
+                  {
+                    OR: [
+                      { title: { contains: query, mode: "insensitive" } },
+                      { description: { contains: query, mode: "insensitive" } },
+                    ],
+                  },
                 ],
               }
             : {}),
@@ -119,8 +124,8 @@ export function createMcpServer(ctx: ActorContext) {
       annotations: { readOnlyHint: true },
     },
     safe(async ({ number }) => {
-      const t = await db.ticket.findUnique({
-        where: { workspaceId_number: { workspaceId: ws, number } },
+      const t = await db.ticket.findFirst({
+        where: { ...tickets.visibleTickets(ctx), number },
         include: {
           assignees: true,
           reporter: true,
@@ -234,8 +239,13 @@ export function createMcpServer(ctx: ActorContext) {
       annotations: { readOnlyHint: true },
     },
     safe(async () => {
-      const members = await db.membership.findMany({ where: { workspaceId: ws }, include: { user: true } });
-      return json(members.map((m) => ({ name: m.user.name, email: m.user.email, role: m.role })));
+      const members = await db.membership.findMany({
+        where: { workspaceId: ws, active: true },
+        include: { user: true, department: true },
+      });
+      return json(
+        members.map((m) => ({ name: m.user.name, email: m.user.email, role: m.role, department: m.department?.name ?? null, skills: m.skills })),
+      );
     }),
   );
 
@@ -371,11 +381,11 @@ export function createMcpServer(ctx: ActorContext) {
     safe(async ({ query }) => {
       const rows = await db.ticket.findMany({
         where: {
-          workspaceId: ws,
-          OR: [
+          ...tickets.visibleTickets(ctx),
+          AND: [{ OR: [
             { title: { contains: query, mode: "insensitive" } },
             { description: { contains: query, mode: "insensitive" } },
-          ],
+          ] }],
         },
         orderBy: { updatedAt: "desc" },
         take: 20,
@@ -396,8 +406,8 @@ export function createMcpServer(ctx: ActorContext) {
     },
     safe(async ({ id }) => {
       const number = Number(id.replace(/^#/, ""));
-      const t = await db.ticket.findUnique({
-        where: { workspaceId_number: { workspaceId: ws, number } },
+      const t = await db.ticket.findFirst({
+        where: { ...tickets.visibleTickets(ctx), number },
         include: { comments: { include: { author: true }, orderBy: { createdAt: "asc" } } },
       });
       if (!t) throw new Error(`Ticket ${id} not found.`);

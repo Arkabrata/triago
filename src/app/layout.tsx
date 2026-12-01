@@ -3,6 +3,7 @@ import Link from "next/link";
 import { logout } from "./auth-actions";
 import { DEMO_MODE } from "@/lib/demo";
 import { getSessionUser } from "@/lib/session";
+import { db } from "@/lib/db";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,6 +13,10 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await getSessionUser();
+  const membership = user
+    ? await db.membership.findFirst({ where: { userId: user.id, active: true }, select: { role: true } })
+    : null;
+  const role = membership?.role;
 
   return (
     <html lang="en">
@@ -39,11 +44,23 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 <Link href="/projects" className="text-sm opacity-80 hover:opacity-100">
                   Projects
                 </Link>
+                {role && role !== "REQUESTER" && (
+                  <Link href="/team" className="text-sm opacity-80 hover:opacity-100">
+                    Team
+                  </Link>
+                )}
+                {role === "ADMIN" && (
+                  <Link href="/admin" className="text-sm opacity-80 hover:opacity-100">
+                    Admin
+                  </Link>
+                )}
                 <Link href="/settings" className="text-sm opacity-80 hover:opacity-100">
                   Settings
                 </Link>
                 <div className="ml-auto flex items-center gap-4">
-                  <span className="hidden text-sm opacity-70 sm:inline">{user.name}</span>
+                  <Link href="/account" className="hidden text-sm opacity-70 hover:opacity-100 sm:inline">
+                    {user.name}
+                  </Link>
                   <form action={logout}>
                     <button className="text-sm opacity-80 hover:opacity-100">Sign out</button>
                   </form>
@@ -58,6 +75,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             )}
           </nav>
         </header>
+        {user?.mustChangePassword && (
+          <div className="bg-amber-500/15 px-4 py-2 text-center text-sm">
+            You&apos;re signed in with a temporary password.{" "}
+            <Link href="/account" className="underline">Choose your own</Link>
+          </div>
+        )}
         <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
       </body>
     </html>

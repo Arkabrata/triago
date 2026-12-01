@@ -29,6 +29,39 @@ export async function seedDemo(prisma: PrismaClient) {
     ),
   );
 
+  const departments = await Promise.all(
+    ["Engineering", "Finance", "Operations", "Sales", "People"].map((name) =>
+      prisma.department.upsert({
+        where: { workspaceId_name: { workspaceId: workspace.id, name } },
+        update: {},
+        create: { name, workspaceId: workspace.id },
+      }),
+    ),
+  );
+  const dept = (name: string) => departments.find((d) => d.name === name)!.id;
+  const profiles: [string, object][] = [
+    [admin.id, { title: "IT manager", departmentId: dept("Engineering"), employeeId: "E-1001", skills: ["Planning", "Security"] }],
+    [agent.id, { title: "Support engineer", departmentId: dept("Engineering"), employeeId: "E-1002", skills: ["Networking", "Laptops", "Accounts"] }],
+    [requester.id, { title: "Accountant", departmentId: dept("Finance"), employeeId: "E-2040" }],
+  ];
+  for (const [userId, data] of profiles) {
+    await prisma.membership.update({ where: { userId_workspaceId: { userId, workspaceId: workspace.id } }, data });
+  }
+  if ((await prisma.leave.count({ where: { workspaceId: workspace.id } })) === 0) {
+    const day = (offset: number) => {
+      const d = new Date();
+      d.setUTCHours(0, 0, 0, 0);
+      d.setUTCDate(d.getUTCDate() + offset);
+      return d;
+    };
+    await prisma.leave.createMany({
+      data: [
+        { type: "VACATION", startDate: day(4), endDate: day(8), note: "Family trip", userId: agent.id, createdById: agent.id, workspaceId: workspace.id },
+        { type: "PERSONAL", startDate: day(11), endDate: day(11), userId: admin.id, createdById: admin.id, workspaceId: workspace.id },
+      ],
+    });
+  }
+
   const labels = await Promise.all(
     [
       ["bug", "#ef4444"],

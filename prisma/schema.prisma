@@ -7,10 +7,20 @@ datasource db {
   provider = "postgresql"
 }
 
+/// ADMIN: everything. TEAM_LEAD: runs the team (assign, commit dates, leave, reports).
+/// AGENT: team member who works tickets and tasks. REQUESTER: employee who raises tickets.
 enum Role {
   ADMIN
+  TEAM_LEAD
   AGENT
   REQUESTER
+}
+
+enum LeaveType {
+  VACATION
+  SICK
+  PERSONAL
+  OTHER
 }
 
 enum TicketStatus {
@@ -36,6 +46,8 @@ model User {
   name        String
   passwordHash String?
   githubId    String?      @unique
+  /// Set for accounts created by an admin with a temporary password.
+  mustChangePassword Boolean @default(false)
   createdAt   DateTime     @default(now())
   memberships Membership[]
   reported    Ticket[]     @relation("Reporter")
@@ -47,6 +59,8 @@ model User {
   reportedTasks Task[]     @relation("TaskReporter")
   taskComments  TaskComment[]
   taskEvents    TaskEvent[]
+  leaves        Leave[]      @relation("LeaveOwner")
+  leavesCreated Leave[]      @relation("LeaveCreator")
   comments    Comment[]
   activities  Activity[]
   apiTokens   ApiToken[]
@@ -62,6 +76,8 @@ model Workspace {
   labels      Label[]
   categories  Category[]
   projects    Project[]
+  departments Department[]
+  leaves      Leave[]
   apiTokens   ApiToken[]
   integrations Integration[]
   /// Run the AI triage workflow on new tickets (needs ANTHROPIC_API_KEY).
@@ -71,6 +87,14 @@ model Workspace {
 model Membership {
   id          String    @id @default(cuid())
   role        Role      @default(REQUESTER)
+  /// Deactivated members can't sign in to this workspace or use API tokens.
+  active      Boolean   @default(true)
+  title       String?
+  employeeId  String?
+  phone       String?
+  skills      String[]  @default([])
+  department  Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  departmentId String?
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId      String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -337,4 +361,32 @@ model TaskEvent {
   actorId   String?
 
   @@index([taskId, createdAt])
+}
+
+model Department {
+  id          String       @id @default(cuid())
+  name        String
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+  members     Membership[]
+
+  @@unique([workspaceId, name])
+}
+
+/// Time off. Dates are whole days (start and end inclusive, stored at UTC midnight).
+model Leave {
+  id          String    @id @default(cuid())
+  type        LeaveType @default(VACATION)
+  startDate   DateTime  @db.Date
+  endDate     DateTime  @db.Date
+  note        String    @default("")
+  createdAt   DateTime  @default(now())
+  user        User      @relation("LeaveOwner", fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  createdBy   User      @relation("LeaveCreator", fields: [createdById], references: [id])
+  createdById String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+
+  @@index([workspaceId, startDate])
 }

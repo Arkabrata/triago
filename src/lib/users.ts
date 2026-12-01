@@ -26,6 +26,7 @@ export function createUserWithWorkspace(input: {
               name: workspaceName,
               slug: slugify(workspaceName),
               categories: { create: DEFAULT_CATEGORIES.map((c) => ({ ...c })) },
+              departments: { create: ["Engineering", "Finance", "Operations", "Sales", "People"].map((name) => ({ name })) },
             },
           },
         },

@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { onLeaveToday } from "@/lib/team-service";
 import { getCurrentContext } from "@/lib/session";
 import { PRIORITIES, STATUSES, formatHours, queueTime, slaLabel, slaState, slaStyle, statusLabel, ticketTimes } from "@/lib/tickets";
 import { PriorityBadge, SlaBadge, StatusBadge } from "@/components/badges";
 import { ActionForm } from "@/components/action-form";
 import { IntegrationLogo } from "@/components/integration-logo";
 import { getAnthropicKey } from "@/lib/integrations";
+import { visibleTickets } from "@/lib/ticket-service";
 import { addComment, attachMeeting, rerunTriage, startZoomMeeting, updateTicket, uploadAttachment } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -17,11 +19,13 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
   const number = Number((await params).number);
   if (!Number.isInteger(number)) notFound();
 
-  const { workspace, role } = await getCurrentContext();
-  const canManage = role === "ADMIN" || (role as string) === "TEAM_LEAD";
+  const ctx = await getCurrentContext();
+  const { workspace, role } = ctx;
+  const canManage = role === "ADMIN" || role === "TEAM_LEAD";
+  const staff = role !== "REQUESTER";
   const [ticket, members, zoom, categories] = await Promise.all([
-    db.ticket.findUnique({
-      where: { workspaceId_number: { workspaceId: workspace.id, number } },
+    db.ticket.findFirst({
+      where: { ...visibleTickets(ctx), number },
       include: {
         reporter: true,
         assignees: true,
@@ -32,12 +36,13 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
         attachments: { select: { id: true, filename: true, contentType: true, size: true, createdAt: true, uploader: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
       },
     }),
-    db.membership.findMany({ where: { workspaceId: workspace.id }, include: { user: true } }),
+    db.membership.findMany({ where: { workspaceId: workspace.id, active: true }, include: { user: true } }),
     db.integration.findUnique({ where: { workspaceId_type: { workspaceId: workspace.id, type: "ZOOM" } } }),
     db.category.findMany({ where: { workspaceId: workspace.id, active: true }, orderBy: { name: "asc" } }),
   ]);
   if (!ticket) notFound();
   const aiAvailable = workspace.aiTriageEnabled && Boolean(await getAnthropicKey(workspace.id));
+  const away = await onLeaveToday(workspace.id);
   const times = ticketTimes(ticket);
   const sla = slaState(ticket);
   const toLocalInput = (d: Date | null) => (d ? new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
@@ -107,7 +112,7 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
           <section className="space-y-2 rounded-lg border border-indigo-500/30 bg-indigo-500/5 p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-semibold">AI triage</h2>
-              {aiAvailable && (
+              {aiAvailable && staff && (
                 <form action={rerunTriage.bind(null, ticket.number)}>
                   <button className="text-sm underline opacity-80">
                     {ticket.aiTriagedAt ? "Run again" : "Run now"}
@@ -163,6 +168,8 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
       </article>
 
       <aside className="space-y-6 text-sm">
+        {staff && (
+          <>
         <ActionForm action={updateTicket.bind(null, ticket.number)} className="space-y-3">
           <label className="block space-y-1">
             <span className="font-medium">Status</span>
@@ -202,6 +209,7 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
                     defaultChecked={ticket.assignees.some((a) => a.id === m.userId)}
                   />
                   {m.user.name}
+                  {away.has(m.userId) && <span className="text-xs text-sky-700 dark:text-sky-300">(on leave)</span>}
                 </label>
               ))}
             </div>
@@ -231,6 +239,25 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
           <button className={`w-full ${button}`}>Update blocked state</button>
         </ActionForm>
 
+          </>
+        )}
+        {!staff && (
+          <ActionForm action={updateTicket.bind(null, ticket.number)} className="space-y-2">
+            <label className="block space-y-1">
+              <span className="font-medium">Approver</span>
+              <select name="approver" defaultValue={ticket.approver?.email ?? ""} className={input}>
+                <option value="">None</option>
+                {members.map((m) => (
+                  <option key={m.userId} value={m.user.email}>{m.user.name}</option>
+                ))}
+              </select>
+            </label>
+            <button className={`w-full ${button}`}>Save approver</button>
+            <p className="text-xs opacity-60">
+              Assigned to {ticket.assignees.map((a) => a.name).join(", ") || "nobody yet"}.
+            </p>
+          </ActionForm>
+        )}
         <section className="space-y-2">
           <h2 className="font-medium">Time tracking</h2>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1">

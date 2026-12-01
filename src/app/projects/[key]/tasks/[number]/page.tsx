@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { onLeaveToday } from "@/lib/team-service";
 import { getCurrentContext } from "@/lib/session";
 import { ActionForm } from "@/components/action-form";
 import { PRIORITIES } from "@/lib/tickets";
@@ -46,10 +47,11 @@ export default async function TaskPage({ params }: { params: Promise<{ key: stri
         events: { include: { actor: true }, orderBy: { createdAt: "desc" }, take: 15 },
       },
     }),
-    db.membership.findMany({ where: { workspaceId: workspace.id }, include: { user: true } }),
+    db.membership.findMany({ where: { workspaceId: workspace.id, active: true, role: { not: "REQUESTER" } }, include: { user: true } }),
   ]);
   if (!task) notFound();
 
+  const away = await onLeaveToday(workspace.id);
   const k = project.key;
   const ref = (n: number) => `${k}-${n}`;
   const subDone = task.subtasks.filter((s) => s.done).length;
@@ -251,6 +253,7 @@ export default async function TaskPage({ params }: { params: Promise<{ key: stri
                   <label key={m.userId} className="flex items-center gap-2">
                     <input type="checkbox" name="assignees" value={m.user.email} defaultChecked={task.assignees.some((a) => a.id === m.userId)} />
                     {m.user.name}
+                    {away.has(m.userId) && <span className="text-xs text-sky-700 dark:text-sky-300">(on leave)</span>}
                   </label>
                 ))}
               </div>
