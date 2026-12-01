@@ -64,7 +64,7 @@ function ticketSummary(t: {
 /** Builds an MCP server whose tools act as the token's user inside their workspace. */
 export function createMcpServer(ctx: ActorContext) {
   const server = new McpServer(
-    { name: "triago", title: "Triago", version: "0.2.0", websiteUrl: appUrl() },
+    { name: "triago", title: "Triago", version: "1.0.0", websiteUrl: appUrl() },
     {
       instructions:
         "Triago is a ticketing tool. Use these tools to find, read, create and update support tickets in the user's workspace. Tickets are identified by their number (#12).",

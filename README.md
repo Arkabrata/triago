@@ -2,6 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/Arkabrata/triago/actions/workflows/ci.yml"><img src="https://github.com/Arkabrata/triago/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Arkabrata/triago/releases/latest"><img src="https://img.shields.io/github/v/release/Arkabrata/triago?color=0a84ff&label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0a84ff" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs" alt="Next.js 16">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" alt="TypeScript">
