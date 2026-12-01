@@ -30,6 +30,7 @@ export async function createTicket(_prev: FormState, formData: FormData): Promis
       title: String(formData.get("title") ?? ""),
       description: String(formData.get("description") ?? ""),
       priority: String(formData.get("priority") ?? "MEDIUM") as "MEDIUM",
+      category: String(formData.get("category") ?? "") || undefined,
     });
     number = ticket.number;
   } catch (error) {
@@ -39,15 +40,44 @@ export async function createTicket(_prev: FormState, formData: FormData): Promis
   redirect(`/tickets/${number}`);
 }
 
-export async function updateTicket(number: number, formData: FormData) {
+const optionalString = (v: FormDataEntryValue | null) => (v === null ? undefined : String(v));
+const optionalDate = (v: FormDataEntryValue | null) => (v === null ? undefined : v === "" ? null : new Date(String(v)));
+
+export async function updateTicket(number: number, _prev: FormState, formData: FormData): Promise<FormState> {
   const ctx = await getCurrentContext();
-  const assignee = formData.get("assignee");
-  await tickets.updateTicket(ctx, number, {
-    status: (formData.get("status") as "OPEN") || undefined,
-    priority: (formData.get("priority") as "MEDIUM") || undefined,
-    assigneeEmail: assignee === null ? undefined : assignee === "" ? null : String(assignee),
-  });
+  try {
+    const approver = optionalString(formData.get("approver"));
+    await tickets.updateTicket(ctx, number, {
+      status: (formData.get("status") as "OPEN") || undefined,
+      priority: (formData.get("priority") as "MEDIUM") || undefined,
+      category: formData.has("category") ? String(formData.get("category")) || null : undefined,
+      assigneeEmails: formData.has("assigneesPresent") ? formData.getAll("assignees").map(String) : undefined,
+      approverEmail: approver === undefined ? undefined : approver || null,
+      ...(formData.has("blockedPresent")
+        ? {
+            isBlocked: formData.get("isBlocked") === "on",
+            blockedReason: optionalString(formData.get("blockedReason")),
+            blockedUntil: optionalDate(formData.get("blockedUntil")),
+          }
+        : {}),
+      ...(formData.has("committedStartAt") ? { committedStartAt: optionalDate(formData.get("committedStartAt")) } : {}),
+    });
+  } catch (error) {
+    return { error: message(error) };
+  }
   refresh(number);
+  return {};
+}
+
+export async function uploadAttachment(number: number, _prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await getCurrentContext();
+  try {
+    await tickets.addAttachment(ctx, number, formData.get("file") as File);
+  } catch (error) {
+    return { error: message(error) };
+  }
+  refresh(number);
+  return {};
 }
 
 export async function addComment(number: number, formData: FormData) {

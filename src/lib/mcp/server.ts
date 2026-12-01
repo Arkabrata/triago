@@ -4,7 +4,7 @@ import { db } from "../db";
 import { appUrl } from "../app-url";
 import type { ActorContext } from "../context";
 import * as tickets from "../ticket-service";
-import { PRIORITIES, STATUSES } from "../tickets";
+import { PRIORITIES, STATUSES, formatHours, slaLabel, slaState, ticketTimes, type Status } from "../tickets";
 
 const json = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] });
 
@@ -32,10 +32,15 @@ function safe<A>(fn: (args: A) => Promise<ReturnType<typeof json>>) {
 function ticketSummary(t: {
   number: number;
   title: string;
-  status: string;
+  status: Status;
   priority: string;
-  assignee?: { name: string; email: string } | null;
+  assignees?: { name: string; email: string }[];
   labels?: { name: string }[];
+  category?: { name: string } | null;
+  isBlocked: boolean;
+  slaDueAt: Date | null;
+  createdAt: Date;
+  resolvedAt: Date | null;
   updatedAt: Date;
 }) {
   return {
@@ -43,8 +48,12 @@ function ticketSummary(t: {
     title: t.title,
     status: t.status,
     priority: t.priority,
-    assignee: t.assignee ? `${t.assignee.name} <${t.assignee.email}>` : null,
+    category: t.category?.name ?? null,
+    assignees: t.assignees?.map((a) => `${a.name} <${a.email}>`) ?? [],
     labels: t.labels?.map((l) => l.name) ?? [],
+    blocked: t.isBlocked,
+    sla: slaLabel[slaState(t)],
+    slaDueAt: t.slaDueAt?.toISOString() ?? null,
     updatedAt: t.updatedAt.toISOString(),
     url: appUrl(`/tickets/${t.number}`),
   };
@@ -70,16 +79,18 @@ export function createMcpServer(ctx: ActorContext) {
         status: z.enum(STATUSES).optional(),
         priority: z.enum(PRIORITIES).optional(),
         query: z.string().optional().describe("Text to search for in titles and descriptions"),
+        overdue: z.boolean().optional().describe("Only open tickets past their SLA deadline"),
         limit: z.number().int().min(1).max(100).default(20),
       },
       annotations: { readOnlyHint: true },
     },
-    safe(async ({ status, priority, query, limit }) => {
+    safe(async ({ status, priority, query, overdue, limit }) => {
       const rows = await db.ticket.findMany({
         where: {
           workspaceId: ws,
           status,
           priority,
+          ...(overdue ? { slaDueAt: { lt: new Date() }, status: { notIn: ["RESOLVED", "CLOSED"] } } : {}),
           ...(query
             ? {
                 OR: [
@@ -89,7 +100,7 @@ export function createMcpServer(ctx: ActorContext) {
               }
             : {}),
         },
-        include: { assignee: true, labels: true },
+        include: { assignees: true, labels: true, category: true },
         orderBy: { updatedAt: "desc" },
         take: limit,
       });
@@ -109,8 +120,10 @@ export function createMcpServer(ctx: ActorContext) {
       const t = await db.ticket.findUnique({
         where: { workspaceId_number: { workspaceId: ws, number } },
         include: {
-          assignee: true,
+          assignees: true,
           reporter: true,
+          approver: true,
+          category: true,
           labels: true,
           comments: { include: { author: true }, orderBy: { createdAt: "asc" } },
         },
@@ -120,6 +133,9 @@ export function createMcpServer(ctx: ActorContext) {
         ...ticketSummary(t),
         description: t.description,
         reporter: `${t.reporter.name} <${t.reporter.email}>`,
+        approver: t.approver ? `${t.approver.name} <${t.approver.email}>` : null,
+        blockedReason: t.blockedReason,
+        timeTracking: Object.fromEntries(Object.entries(ticketTimes(t)).map(([k, v]) => [k, formatHours(v)])),
         meetingUrl: t.meetingUrl,
         ai: t.aiTriagedAt
           ? { summary: t.aiSummary, suggestedReply: t.aiSuggestedReply, possibleDuplicateOf: t.aiDuplicateOf }
@@ -138,10 +154,12 @@ export function createMcpServer(ctx: ActorContext) {
         title: z.string().min(3).max(200),
         description: z.string().max(10_000).default(""),
         priority: z.enum(PRIORITIES).default("MEDIUM"),
+        category: z.string().optional().describe("Category name; see list_categories"),
+        assignee_emails: z.array(z.string().email()).optional(),
       },
     },
-    safe(async (input) => {
-      const t = await tickets.createTicket(ctx, input);
+    safe(async ({ assignee_emails, ...input }) => {
+      const t = await tickets.createTicket(ctx, { ...input, assigneeEmails: assignee_emails });
       return json({ created: true, number: t.number, url: appUrl(`/tickets/${t.number}`) });
     }),
   );
@@ -150,18 +168,45 @@ export function createMcpServer(ctx: ActorContext) {
     "update_ticket",
     {
       title: "Update ticket",
-      description: "Change a ticket's status, priority or assignee. Pass assignee_email: null to unassign.",
+      description:
+        "Change a ticket's status, priority, category, assignees (replaces the list; [] to unassign), approver, or blocked state.",
       inputSchema: {
         number: z.number().int(),
         status: z.enum(STATUSES).optional(),
         priority: z.enum(PRIORITIES).optional(),
-        assignee_email: z.string().email().nullable().optional(),
+        category: z.string().nullable().optional(),
+        assignee_emails: z.array(z.string().email()).optional(),
+        approver_email: z.string().email().nullable().optional(),
+        blocked: z.boolean().optional(),
+        blocked_reason: z.string().max(500).optional(),
       },
       annotations: { idempotentHint: true },
     },
-    safe(async ({ number, status, priority, assignee_email }) => {
-      const t = await tickets.updateTicket(ctx, number, { status, priority, assigneeEmail: assignee_email });
+    safe(async ({ number, status, priority, category, assignee_emails, approver_email, blocked, blocked_reason }) => {
+      const t = await tickets.updateTicket(ctx, number, {
+        status,
+        priority,
+        category,
+        assigneeEmails: assignee_emails,
+        approverEmail: approver_email,
+        isBlocked: blocked,
+        blockedReason: blocked_reason,
+      });
       return json({ updated: true, number: t.number, status: t.status, priority: t.priority });
+    }),
+  );
+
+  server.registerTool(
+    "list_categories",
+    {
+      title: "List categories",
+      description: "List ticket categories and their SLA (hours to resolve).",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    safe(async () => {
+      const rows = await db.category.findMany({ where: { workspaceId: ws, active: true }, orderBy: { name: "asc" } });
+      return json(rows.map((c) => ({ name: c.name, slaHours: c.slaHours })));
     }),
   );
 

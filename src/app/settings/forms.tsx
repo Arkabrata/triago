@@ -119,3 +119,33 @@ export function AnthropicKeyForm({ action, hasKey }: { action: Action; hasKey: b
     </div>
   );
 }
+
+export function CategoryRow({
+  action,
+  category,
+}: {
+  action: Action;
+  category?: { id: string; name: string; slaHours: number };
+}) {
+  const [state, formAction, pending] = useActionState(action, {});
+  return (
+    <div>
+      <form action={formAction} className="flex items-center gap-2">
+        {category && <input type="hidden" name="id" value={category.id} />}
+        <input name="name" defaultValue={category?.name} placeholder="New category" required className={input} aria-label="Category name" />
+        <input
+          name="slaHours"
+          type="number"
+          min={1}
+          max={2160}
+          defaultValue={category?.slaHours ?? 24}
+          className={`${input} w-24`}
+          aria-label="SLA hours"
+        />
+        <span className="text-xs opacity-60">h</span>
+        <button disabled={pending} className={secondary}>{category ? "Save" : "Add"}</button>
+      </form>
+      <Feedback state={state} />
+    </div>
+  );
+}

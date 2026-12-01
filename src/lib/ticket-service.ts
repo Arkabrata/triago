@@ -5,29 +5,44 @@ import { appUrl } from "./app-url";
 import type { ActorContext } from "./context";
 import type { TicketEvent, TicketEventType } from "./events";
 import { getAnthropicKey, notify } from "./integrations";
-import { PRIORITIES, STATUSES, statusLabel } from "./tickets";
-import type { Ticket } from "@/generated/prisma/client";
+import { PRIORITIES, STATUSES, isDone, statusLabel, type Status } from "./tickets";
+import type { Prisma, Ticket } from "@/generated/prisma/client";
 
 /**
  * The single place tickets are created and changed. The web UI, the MCP
  * server and the AI workflow all go through here, so every change is
- * validated, recorded in the activity log and sent to connectors.
+ * validated, time-tracked, recorded in the activity log and sent to connectors.
  */
 
 export class TicketError extends Error {}
+
+const emails = z.array(z.string().trim().toLowerCase().email()).max(20);
 
 export const createInput = z.object({
   title: z.string().trim().min(3, "Title must be at least 3 characters").max(200),
   description: z.string().trim().max(10_000).default(""),
   priority: z.enum(PRIORITIES).default("MEDIUM"),
+  /** Category id or name. */
+  category: z.string().trim().optional(),
+  assigneeEmails: emails.optional(),
+  approverEmail: z.string().trim().toLowerCase().email().nullable().optional(),
 });
 
 export const updateInput = z.object({
   status: z.enum(STATUSES).optional(),
   priority: z.enum(PRIORITIES).optional(),
-  /** Email of a workspace member, or null to unassign. */
-  assigneeEmail: z.string().email().nullable().optional(),
+  category: z.string().trim().nullable().optional(),
+  /** Replaces the full assignee list. */
+  assigneeEmails: emails.optional(),
+  approverEmail: z.string().trim().toLowerCase().email().nullable().optional(),
+  isBlocked: z.boolean().optional(),
+  blockedReason: z.string().trim().max(500).nullable().optional(),
+  blockedUntil: z.coerce.date().nullable().optional(),
+  committedStartAt: z.coerce.date().nullable().optional(),
 });
+
+const MANAGER_ROLES = ["ADMIN", "TEAM_LEAD"];
+const canManage = (ctx: ActorContext) => MANAGER_ROLES.includes(ctx.role);
 
 /** Runs after the response is sent, so slow connectors never block the user. */
 function emit(type: TicketEventType, ticket: Ticket, actor: string, summary: string, details?: Record<string, unknown>) {
@@ -56,30 +71,66 @@ export async function findTicket(ctx: ActorContext, number: number) {
   return ticket;
 }
 
+async function resolveCategory(workspaceId: string, idOrName: string) {
+  const category = await db.category.findFirst({
+    where: {
+      workspaceId,
+      active: true,
+      OR: [{ id: idOrName }, { name: { equals: idOrName, mode: "insensitive" } }],
+    },
+  });
+  if (!category) throw new TicketError(`Unknown category "${idOrName}".`);
+  return category;
+}
+
+async function resolveMembers(workspaceId: string, addresses: string[]) {
+  if (addresses.length === 0) return [];
+  const members = await db.membership.findMany({
+    where: { workspaceId, user: { email: { in: addresses } } },
+    include: { user: true },
+  });
+  const missing = addresses.filter((e) => !members.some((m) => m.user.email === e));
+  if (missing.length) throw new TicketError(`Not in this workspace: ${missing.join(", ")}`);
+  return members.map((m) => m.user);
+}
+
 export async function createTicket(ctx: ActorContext, raw: z.input<typeof createInput>) {
   const data = createInput.parse(raw);
+  const ws = ctx.workspace.id;
+  const category = data.category ? await resolveCategory(ws, data.category) : null;
+  const assignees = await resolveMembers(ws, data.assigneeEmails ?? []);
+  const approver = data.approverEmail ? (await resolveMembers(ws, [data.approverEmail]))[0] : null;
+  const now = new Date();
 
   // Per-workspace sequential ticket numbers (#1, #2, ...).
   const ticket = await db.$transaction(async (tx) => {
     const last = await tx.ticket.findFirst({
-      where: { workspaceId: ctx.workspace.id },
+      where: { workspaceId: ws },
       orderBy: { number: "desc" },
       select: { number: true },
     });
     return tx.ticket.create({
       data: {
-        ...data,
+        title: data.title,
+        description: data.description,
+        priority: data.priority,
         number: (last?.number ?? 0) + 1,
-        workspaceId: ctx.workspace.id,
+        workspaceId: ws,
         reporterId: ctx.user.id,
+        createdAt: now,
+        status: assignees.length ? "ASSIGNED" : "OPEN",
+        categoryId: category?.id,
+        slaDueAt: category ? new Date(now.getTime() + category.slaHours * 3_600_000) : null,
+        assignees: { connect: assignees.map((u) => ({ id: u.id })) },
+        approverId: approver?.id,
         activities: { create: { type: "created", actorId: ctx.user.id } },
       },
     });
   });
 
-  emit("ticket.created", ticket, ctx.user.name, `New ${ticket.priority.toLowerCase()} priority ticket`);
+  emit("ticket.created", ticket, ctx.user.name, `New ${ticket.priority.toLowerCase()} priority ticket${category ? ` (${category.name})` : ""}`);
 
-  if (ctx.workspace.aiTriageEnabled && (await getAnthropicKey(ctx.workspace.id))) {
+  if (ctx.workspace.aiTriageEnabled && (await getAnthropicKey(ws))) {
     // Imported lazily so the Anthropic SDK only loads when triage is on.
     after(async () => {
       const { triageTicket } = await import("./ai/triage");
@@ -89,38 +140,94 @@ export async function createTicket(ctx: ActorContext, raw: z.input<typeof create
   return ticket;
 }
 
+/** Applies the time-tracking rules for a status change. */
+function statusSideEffects(current: Ticket, next: Status, now: Date): Prisma.TicketUpdateInput {
+  const out: Prisma.TicketUpdateInput = {};
+  // The first real start of work is captured once and never changed.
+  if (next === "IN_PROGRESS" && !current.workStartedAt) out.workStartedAt = now;
+  if (isDone(next) && !isDone(current.status)) out.resolvedAt = now;
+  if (next === "REOPENED" || (!isDone(next) && isDone(current.status))) out.resolvedAt = null;
+  return out;
+}
+
 export async function updateTicket(ctx: ActorContext, number: number, raw: z.input<typeof updateInput>) {
   const patch = updateInput.parse(raw);
-  const current = await findTicket(ctx, number);
-
-  let assigneeId: string | null | undefined;
-  if (patch.assigneeEmail === null) assigneeId = null;
-  else if (patch.assigneeEmail) {
-    const member = await db.membership.findFirst({
-      where: { workspaceId: ctx.workspace.id, user: { email: patch.assigneeEmail.toLowerCase() } },
-    });
-    if (!member) throw new TicketError(`${patch.assigneeEmail} is not a member of this workspace.`);
-    assigneeId = member.userId;
+  const current = await db.ticket.findUnique({
+    where: { workspaceId_number: { workspaceId: ctx.workspace.id, number } },
+    include: { assignees: true, approver: true, category: true },
+  });
+  if (!current) throw new TicketError(`Ticket #${number} not found.`);
+  if (patch.committedStartAt !== undefined && !canManage(ctx)) {
+    throw new TicketError("Only admins and team leads can set the committed start.");
   }
 
+  const now = new Date();
+  const data: Prisma.TicketUpdateInput = {};
   const changes: string[] = [];
-  if (patch.status && patch.status !== current.status) changes.push(`status → ${statusLabel[patch.status]}`);
-  if (patch.priority && patch.priority !== current.priority) changes.push(`priority → ${patch.priority.toLowerCase()}`);
-  if (assigneeId !== undefined && assigneeId !== current.assigneeId) {
-    changes.push(assigneeId ? `assigned to ${patch.assigneeEmail}` : "unassigned");
+
+  let status = patch.status;
+  if (patch.assigneeEmails) {
+    const users = await resolveMembers(ctx.workspace.id, patch.assigneeEmails);
+    const before = current.assignees.map((u) => u.id).sort().join();
+    const after_ = users.map((u) => u.id).sort().join();
+    if (before !== after_) {
+      data.assignees = { set: users.map((u) => ({ id: u.id })) };
+      changes.push(users.length ? `assigned to ${users.map((u) => u.name).join(", ")}` : "unassigned");
+      // Assigning an open ticket moves it to Assigned, unless a different status was chosen explicitly.
+      const statusUnchanged = !status || status === current.status;
+      if (statusUnchanged && users.length && (current.status === "OPEN" || current.status === "REOPENED")) status = "ASSIGNED";
+    }
   }
-  if (changes.length === 0) return current;
+  if (status && status !== current.status) {
+    Object.assign(data, { status }, statusSideEffects(current, status, now));
+    changes.push(`status → ${statusLabel[status]}`);
+  }
+  if (patch.priority && patch.priority !== current.priority) {
+    data.priority = patch.priority;
+    changes.push(`priority → ${patch.priority.toLowerCase()}`);
+  }
+  if (patch.category !== undefined) {
+    const category = patch.category ? await resolveCategory(ctx.workspace.id, patch.category) : null;
+    if ((category?.id ?? null) !== current.categoryId) {
+      data.category = category ? { connect: { id: category.id } } : { disconnect: true };
+      // The SLA clock always runs from creation, using the new category's window.
+      data.slaDueAt = category ? new Date(current.createdAt.getTime() + category.slaHours * 3_600_000) : null;
+      changes.push(`category → ${category?.name ?? "none"}`);
+    }
+  }
+  if (patch.approverEmail !== undefined) {
+    const approver = patch.approverEmail ? (await resolveMembers(ctx.workspace.id, [patch.approverEmail]))[0] : null;
+    if ((approver?.id ?? null) !== current.approverId) {
+      data.approver = approver ? { connect: { id: approver.id } } : { disconnect: true };
+      changes.push(approver ? `approver → ${approver.name}` : "approver removed");
+    }
+  }
+  if (patch.isBlocked !== undefined && patch.isBlocked !== current.isBlocked) {
+    data.isBlocked = patch.isBlocked;
+    changes.push(patch.isBlocked ? `blocked${patch.blockedReason ? `: ${patch.blockedReason}` : ""}` : "unblocked");
+  }
+  if (patch.isBlocked === false) {
+    data.blockedReason = null;
+    data.blockedUntil = null;
+  } else {
+    if (patch.blockedReason !== undefined) data.blockedReason = patch.blockedReason || null;
+    if (patch.blockedUntil !== undefined) data.blockedUntil = patch.blockedUntil;
+  }
+  if (patch.committedStartAt !== undefined && patch.committedStartAt?.getTime() !== current.committedStartAt?.getTime()) {
+    data.committedStartAt = patch.committedStartAt;
+    changes.push(patch.committedStartAt ? `committed start → ${patch.committedStartAt.toISOString().slice(0, 16).replace("T", " ")}` : "committed start cleared");
+  }
+
+  if (changes.length === 0 && Object.keys(data).length === 0) return current;
 
   const ticket = await db.ticket.update({
     where: { id: current.id },
     data: {
-      status: patch.status,
-      priority: patch.priority,
-      assigneeId,
-      activities: { create: { type: "updated", data: { changes }, actorId: ctx.user.id } },
+      ...data,
+      ...(changes.length ? { activities: { create: { type: "updated", data: { changes }, actorId: ctx.user.id } } } : {}),
     },
   });
-  emit("ticket.updated", ticket, ctx.user.name, `Updated: ${changes.join(", ")}`);
+  if (changes.length) emit("ticket.updated", ticket, ctx.user.name, `Updated: ${changes.join(", ")}`);
   return ticket;
 }
 
@@ -136,6 +243,32 @@ export async function addComment(ctx: ActorContext, number: number, rawBody: str
   });
   emit("ticket.commented", ticket, ctx.user.name, `New comment: ${body.slice(0, 280)}`);
   return ticket;
+}
+
+export const ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"];
+export const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
+
+export async function addAttachment(ctx: ActorContext, number: number, file: File) {
+  if (!file || file.size === 0) throw new TicketError("Choose a file to upload.");
+  if (file.size > MAX_ATTACHMENT_BYTES) throw new TicketError("Files must be 2 MB or smaller.");
+  if (!ATTACHMENT_TYPES.includes(file.type)) throw new TicketError("Only PNG, JPEG, GIF, WebP images and PDFs are allowed.");
+  const current = await findTicket(ctx, number);
+  const filename = file.name.replace(/[^\w.\- ]+/g, "_").slice(0, 120) || "file";
+  await db.ticket.update({
+    where: { id: current.id },
+    data: {
+      attachments: {
+        create: {
+          filename,
+          contentType: file.type,
+          size: file.size,
+          data: Buffer.from(await file.arrayBuffer()),
+          uploaderId: ctx.user.id,
+        },
+      },
+      activities: { create: { type: "attached", data: { filename }, actorId: ctx.user.id } },
+    },
+  });
 }
 
 const MEETING_HOSTS = ["zoom.us", "meet.google.com", "teams.microsoft.com", "teams.live.com"];
@@ -168,18 +301,26 @@ export async function applyTriage(
   result: {
     priority: (typeof PRIORITIES)[number];
     labelIds: string[];
+    categoryId: string | null;
     assigneeId: string | null;
     duplicateOf: number | null;
     summary: string;
     suggestedReply: string;
   },
 ) {
+  const current = await db.ticket.findUniqueOrThrow({ where: { id: ticketId }, include: { category: true } });
+  const category = result.categoryId ? await db.category.findUnique({ where: { id: result.categoryId } }) : null;
   const ticket = await db.ticket.update({
     where: { id: ticketId },
     data: {
       priority: result.priority,
       labels: { connect: result.labelIds.map((id) => ({ id })) },
-      ...(result.assigneeId ? { assigneeId: result.assigneeId } : {}),
+      ...(category && !current.categoryId
+        ? { categoryId: category.id, slaDueAt: new Date(current.createdAt.getTime() + category.slaHours * 3_600_000) }
+        : {}),
+      ...(result.assigneeId
+        ? { assignees: { connect: { id: result.assigneeId } }, ...(current.status === "OPEN" ? { status: "ASSIGNED" as const } : {}) }
+        : {}),
       aiSummary: result.summary,
       aiSuggestedReply: result.suggestedReply,
       aiDuplicateOf: result.duplicateOf,

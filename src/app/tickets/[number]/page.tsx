@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentContext } from "@/lib/session";
-import { PRIORITIES, STATUSES, statusLabel } from "@/lib/tickets";
-import { PriorityBadge, StatusBadge } from "@/components/badges";
+import { PRIORITIES, STATUSES, formatHours, queueTime, slaLabel, slaState, slaStyle, statusLabel, ticketTimes } from "@/lib/tickets";
+import { PriorityBadge, SlaBadge, StatusBadge } from "@/components/badges";
 import { ActionForm } from "@/components/action-form";
 import { IntegrationLogo } from "@/components/integration-logo";
 import { getAnthropicKey } from "@/lib/integrations";
-import { addComment, attachMeeting, rerunTriage, startZoomMeeting, updateTicket } from "../actions";
+import { addComment, attachMeeting, rerunTriage, startZoomMeeting, updateTicket, uploadAttachment } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -17,22 +17,30 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
   const number = Number((await params).number);
   if (!Number.isInteger(number)) notFound();
 
-  const { workspace } = await getCurrentContext();
-  const [ticket, members, zoom] = await Promise.all([
+  const { workspace, role } = await getCurrentContext();
+  const canManage = role === "ADMIN" || (role as string) === "TEAM_LEAD";
+  const [ticket, members, zoom, categories] = await Promise.all([
     db.ticket.findUnique({
       where: { workspaceId_number: { workspaceId: workspace.id, number } },
       include: {
         reporter: true,
-        assignee: true,
+        assignees: true,
+        approver: true,
+        category: true,
         labels: true,
         comments: { include: { author: true }, orderBy: { createdAt: "asc" } },
+        attachments: { select: { id: true, filename: true, contentType: true, size: true, createdAt: true, uploader: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
       },
     }),
     db.membership.findMany({ where: { workspaceId: workspace.id }, include: { user: true } }),
     db.integration.findUnique({ where: { workspaceId_type: { workspaceId: workspace.id, type: "ZOOM" } } }),
+    db.category.findMany({ where: { workspaceId: workspace.id, active: true }, orderBy: { name: "asc" } }),
   ]);
   if (!ticket) notFound();
   const aiAvailable = workspace.aiTriageEnabled && Boolean(await getAnthropicKey(workspace.id));
+  const times = ticketTimes(ticket);
+  const sla = slaState(ticket);
+  const toLocalInput = (d: Date | null) => (d ? new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
 
   return (
     <div className="grid gap-8 md:grid-cols-[1fr_260px]">
@@ -43,6 +51,8 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
           <div className="flex flex-wrap gap-2">
             <PriorityBadge priority={ticket.priority} />
             <StatusBadge status={ticket.status} />
+            <SlaBadge ticket={ticket} />
+            {ticket.category && <span className="text-xs opacity-70">{ticket.category.name}</span>}
             {ticket.labels.map((l) => (
               <span key={l.id} className="text-xs" style={{ color: l.color }}>
                 {l.name}
@@ -51,9 +61,47 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
           </div>
         </header>
 
+        {ticket.isBlocked && (
+          <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm">
+            <strong>⛔ Blocked</strong>
+            {ticket.blockedReason && <>: {ticket.blockedReason}</>}
+            {ticket.blockedUntil && <span className="opacity-70"> · expected {ticket.blockedUntil.toLocaleDateString()}</span>}
+          </div>
+        )}
+
         <p className="whitespace-pre-wrap">
           {ticket.description || <em className="opacity-60">No description.</em>}
         </p>
+
+        <section className="space-y-2">
+          <h2 className="font-semibold">Attachments</h2>
+          {ticket.attachments.length > 0 && (
+            <ul className="space-y-1 text-sm">
+              {ticket.attachments.map((a) => (
+                <li key={a.id}>
+                  <a href={`/api/attachments/${a.id}`} target="_blank" rel="noreferrer" className="underline">
+                    {a.contentType === "application/pdf" ? "📄" : "🖼️"} {a.filename}
+                  </a>{" "}
+                  <span className="opacity-60">
+                    {(a.size / 1024).toFixed(0)} KB · {a.uploader.name}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <ActionForm action={uploadAttachment.bind(null, ticket.number)} className="flex flex-wrap items-center gap-2">
+            <input
+              type="file"
+              name="file"
+              required
+              accept="image/png,image/jpeg,image/gif,image/webp,application/pdf"
+              className="text-sm"
+              aria-label="Attachment file"
+            />
+            <button className={button}>Upload</button>
+            <span className="text-xs opacity-60">Images or PDF, up to 2 MB</span>
+          </ActionForm>
+        </section>
 
         {(ticket.aiTriagedAt || aiAvailable) && (
           <section className="space-y-2 rounded-lg border border-indigo-500/30 bg-indigo-500/5 p-4">
@@ -115,7 +163,7 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
       </article>
 
       <aside className="space-y-6 text-sm">
-        <form action={updateTicket.bind(null, ticket.number)} className="space-y-3">
+        <ActionForm action={updateTicket.bind(null, ticket.number)} className="space-y-3">
           <label className="block space-y-1">
             <span className="font-medium">Status</span>
             <select name="status" defaultValue={ticket.status} className={input}>
@@ -133,16 +181,93 @@ export default async function TicketPage({ params }: { params: Promise<{ number:
             </select>
           </label>
           <label className="block space-y-1">
-            <span className="font-medium">Assignee</span>
-            <select name="assignee" defaultValue={ticket.assignee?.email ?? ""} className={input}>
-              <option value="">Unassigned</option>
+            <span className="font-medium">Category</span>
+            <select name="category" defaultValue={ticket.categoryId ?? ""} className={input}>
+              <option value="">None</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name} ({c.slaHours}h)</option>
+              ))}
+            </select>
+          </label>
+          <fieldset className="space-y-1">
+            <legend className="font-medium">Assignees</legend>
+            <input type="hidden" name="assigneesPresent" value="1" />
+            <div className="max-h-36 space-y-1 overflow-y-auto rounded-md border border-black/15 p-2 dark:border-white/20">
+              {members.map((m) => (
+                <label key={m.userId} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    name="assignees"
+                    value={m.user.email}
+                    defaultChecked={ticket.assignees.some((a) => a.id === m.userId)}
+                  />
+                  {m.user.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="block space-y-1">
+            <span className="font-medium">Approver</span>
+            <select name="approver" defaultValue={ticket.approver?.email ?? ""} className={input}>
+              <option value="">None</option>
               {members.map((m) => (
                 <option key={m.userId} value={m.user.email}>{m.user.name}</option>
               ))}
             </select>
           </label>
           <button className={`w-full ${button}`}>Save</button>
-        </form>
+        </ActionForm>
+
+        <ActionForm action={updateTicket.bind(null, ticket.number)} className="space-y-2">
+          <input type="hidden" name="blockedPresent" value="1" />
+          <label className="flex items-center gap-2 font-medium">
+            <input type="checkbox" name="isBlocked" defaultChecked={ticket.isBlocked} /> Blocked
+          </label>
+          <input name="blockedReason" defaultValue={ticket.blockedReason ?? ""} placeholder="Reason" maxLength={500} className={input} />
+          <label className="block space-y-1">
+            <span className="text-xs opacity-70">Expected unblock date</span>
+            <input type="date" name="blockedUntil" defaultValue={ticket.blockedUntil?.toISOString().slice(0, 10) ?? ""} className={input} />
+          </label>
+          <button className={`w-full ${button}`}>Update blocked state</button>
+        </ActionForm>
+
+        <section className="space-y-2">
+          <h2 className="font-medium">Time tracking</h2>
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+            <dt className="opacity-60">SLA</dt>
+            <dd className={slaStyle[sla]}>{slaLabel[sla]}</dd>
+            {ticket.slaDueAt && (
+              <>
+                <dt className="opacity-60">Due</dt>
+                <dd>{ticket.slaDueAt.toLocaleString()}</dd>
+              </>
+            )}
+            <dt className="opacity-60">Waiting in queue</dt>
+            <dd>{formatHours(queueTime(ticket))}{!ticket.workStartedAt && " so far"}</dd>
+            <dt className="opacity-60">Work time</dt>
+            <dd>{formatHours(times.work)}</dd>
+            <dt className="opacity-60">Total</dt>
+            <dd>{formatHours(times.total)}</dd>
+            {ticket.committedStartAt && (
+              <>
+                <dt className="opacity-60">Start delay</dt>
+                <dd>{formatHours(times.startDelay)}</dd>
+              </>
+            )}
+          </dl>
+          <p className="text-xs opacity-60">
+            Work starts the first time the ticket moves to In progress. Times are 24×7 wall-clock.
+          </p>
+          {canManage && (
+            <ActionForm action={updateTicket.bind(null, ticket.number)} className="space-y-1">
+              <label className="block space-y-1">
+                <span className="text-xs opacity-70">Committed start</span>
+                <input type="datetime-local" name="committedStartAt" defaultValue={toLocalInput(ticket.committedStartAt)} className={input} />
+              </label>
+              <button className={`w-full ${button}`}>Set committed start</button>
+            </ActionForm>
+          )}
+        </section>
 
         <section className="space-y-3">
           <h2 className="font-medium">Meeting</h2>

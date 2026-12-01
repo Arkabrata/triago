@@ -9,6 +9,8 @@ import { DEMO_MODE, isSharedDemoWorkspace } from "@/lib/demo";
 import {
   removeAnthropicKey,
   saveAnthropicKey,
+  saveCategory,
+  toggleCategory,
   createToken,
   removeConnector,
   revokeToken,
@@ -16,7 +18,7 @@ import {
   setAiTriage,
   testConnector,
 } from "./actions";
-import { AnthropicKeyForm, ConnectorForm, CopyField, TokenCreator } from "./forms";
+import { AnthropicKeyForm, CategoryRow, ConnectorForm, CopyField, TokenCreator } from "./forms";
 
 export const dynamic = "force-dynamic";
 
@@ -76,9 +78,10 @@ const CONNECTORS: {
 export default async function SettingsPage() {
   const ctx = await getCurrentContext();
   const isAdmin = ctx.role === "ADMIN";
-  const [tokens, integrations] = await Promise.all([
+  const [tokens, integrations, categories] = await Promise.all([
     db.apiToken.findMany({ where: { userId: ctx.user.id, workspaceId: ctx.workspace.id }, orderBy: { createdAt: "desc" } }),
     db.integration.findMany({ where: { workspaceId: ctx.workspace.id } }),
+    db.category.findMany({ where: { workspaceId: ctx.workspace.id }, orderBy: { name: "asc" } }),
   ]);
   const byType = new Map(integrations.map((i) => [i.type, i]));
   const webhook = byType.get("WEBHOOK");
@@ -94,6 +97,39 @@ export default async function SettingsPage() {
         <h1 className="text-2xl font-semibold">Settings</h1>
         <p className="opacity-70">{ctx.workspace.name}</p>
       </header>
+
+      {/* ---------------- Categories & SLAs ---------------- */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold">Categories &amp; SLAs</h2>
+          <p className="text-sm opacity-70">
+            Each category sets how many hours the team has to resolve a ticket. The deadline is fixed when the ticket is
+            created.
+          </p>
+        </div>
+        <div className={card}>
+          {categories.map((c) => (
+            <div key={c.id} className={`flex flex-wrap items-center gap-2 ${c.active ? "" : "opacity-50"}`}>
+              {isAdmin ? (
+                <div className="min-w-0 flex-1">
+                  <CategoryRow action={saveCategory} category={c} />
+                </div>
+              ) : (
+                <span className="flex-1">
+                  {c.name} · {c.slaHours}h
+                </span>
+              )}
+              {isAdmin && (
+                <form action={toggleCategory.bind(null, c.id)}>
+                  <button className="text-sm underline opacity-80">{c.active ? "Hide" : "Show"}</button>
+                </form>
+              )}
+            </div>
+          ))}
+          {categories.length === 0 && <p className="text-sm opacity-70">No categories yet.</p>}
+          {isAdmin && <CategoryRow action={saveCategory} />}
+        </div>
+      </section>
 
       {/* ---------------- AI assistants (MCP) ---------------- */}
       <section className="space-y-4">

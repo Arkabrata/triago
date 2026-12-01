@@ -12,7 +12,7 @@ const SYSTEM = `You are the triage assistant for a support team using the Triago
 For each new ticket you:
 1. Search existing tickets for likely duplicates (use search_tickets with a few distinctive keywords; one or two searches is usually enough).
 2. Decide the priority: URGENT = outage, data loss, security or payment failure for many users; HIGH = a core feature broken or a blocked customer; MEDIUM = a normal bug or request; LOW = cosmetic issue, question or nice-to-have.
-3. Pick labels only from the workspace's existing labels, and only when they clearly apply.
+3. Pick the best matching category from the workspace's categories (or null if none fits), and labels only from the existing labels when they clearly apply.
 4. Suggest an assignee only when one agent is an obvious fit; otherwise leave it null.
 5. Write a one-sentence summary and a short, friendly first reply the agent could send to the requester.
 Finish by calling submit_triage exactly once.
@@ -27,9 +27,11 @@ export async function triageTicket(ticketId: string) {
     where: { id: ticketId },
     include: {
       reporter: true,
+      assignees: { select: { id: true } },
       workspace: {
         include: {
           labels: true,
+          categories: { where: { active: true } },
           memberships: { where: { role: { in: ["ADMIN", "AGENT"] } }, include: { user: true } },
         },
       },
@@ -71,6 +73,7 @@ export async function triageTicket(ticketId: string) {
   const triageSchema = z.object({
     priority: z.enum(PRIORITIES),
     labels: z.array(z.string()).describe("Names of existing workspace labels"),
+    category: z.string().nullable().describe("Name of an existing category, or null"),
     assignee_email: z.string().nullable().describe("Email of an agent from the list, or null"),
     duplicate_of: z.number().int().nullable().describe("Ticket number this duplicates, or null"),
     summary: z.string().describe("One sentence"),
@@ -88,6 +91,7 @@ export async function triageTicket(ticketId: string) {
 
   const context = [
     `Workspace labels: ${workspace.labels.map((l) => l.name).join(", ") || "(none)"}`,
+    `Categories (SLA): ${workspace.categories.map((c) => `${c.name} (${c.slaHours}h)`).join(", ") || "(none)"}`,
     `Agents: ${workspace.memberships.map((m) => `${m.user.name} <${m.user.email}>`).join("; ") || "(none)"}`,
   ].join("\n");
 
@@ -124,6 +128,9 @@ export async function triageTicket(ticketId: string) {
   const labelIds = workspace.labels
     .filter((l) => result.labels.some((name) => name.toLowerCase() === l.name.toLowerCase()))
     .map((l) => l.id);
+  const category = workspace.categories.find(
+    (c) => c.name.toLowerCase() === result.category?.toLowerCase(),
+  );
   const agent = workspace.memberships.find(
     (m) => m.user.email.toLowerCase() === result.assignee_email?.toLowerCase(),
   );
@@ -139,8 +146,9 @@ export async function triageTicket(ticketId: string) {
   await applyTriage(ticket.id, {
     priority: result.priority,
     labelIds,
-    // Only auto-assign tickets nobody has picked up yet.
-    assigneeId: ticket.assigneeId ? null : (agent?.userId ?? null),
+    // Only fill in a category or assignee when nobody has set one yet.
+    categoryId: ticket.categoryId ? null : (category?.id ?? null),
+    assigneeId: ticket.assignees.length ? null : (agent?.userId ?? null),
     duplicateOf,
     summary: result.summary.slice(0, 500),
     suggestedReply: result.suggested_reply.slice(0, 4000),

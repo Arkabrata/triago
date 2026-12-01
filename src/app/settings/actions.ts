@@ -134,3 +134,32 @@ export async function removeAnthropicKey() {
   await db.integration.deleteMany({ where: { workspaceId: ctx.workspace.id, type: "ANTHROPIC" } });
   revalidatePath("/settings");
 }
+
+export async function saveCategory(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
+  const ctx = await requireAdmin();
+  const id = field(formData, "id");
+  const name = field(formData, "name").slice(0, 60);
+  const slaHours = Number(field(formData, "slaHours"));
+  if (!name) return { error: "Give the category a name." };
+  if (!Number.isInteger(slaHours) || slaHours < 1 || slaHours > 24 * 90) {
+    return { error: "SLA must be a whole number of hours between 1 and 2160." };
+  }
+  try {
+    if (id) {
+      await db.category.update({ where: { id, workspaceId: ctx.workspace.id }, data: { name, slaHours } });
+    } else {
+      await db.category.create({ data: { name, slaHours, workspaceId: ctx.workspace.id } });
+    }
+  } catch {
+    return { error: `A category called "${name}" already exists.` };
+  }
+  revalidatePath("/settings");
+  return { ok: id ? "Category updated. New tickets use the new SLA." : "Category added." };
+}
+
+export async function toggleCategory(id: string) {
+  const ctx = await requireAdmin();
+  const category = await db.category.findFirst({ where: { id, workspaceId: ctx.workspace.id } });
+  if (category) await db.category.update({ where: { id }, data: { active: !category.active } });
+  revalidatePath("/settings");
+}

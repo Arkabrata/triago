@@ -15,10 +15,12 @@ enum Role {
 
 enum TicketStatus {
   OPEN
+  ASSIGNED
   IN_PROGRESS
-  WAITING
+  ON_HOLD
   RESOLVED
   CLOSED
+  REOPENED
 }
 
 enum TicketPriority {
@@ -37,7 +39,9 @@ model User {
   createdAt   DateTime     @default(now())
   memberships Membership[]
   reported    Ticket[]     @relation("Reporter")
-  assigned    Ticket[]     @relation("Assignee")
+  assigned    Ticket[]     @relation("TicketAssignees")
+  approving   Ticket[]     @relation("Approver")
+  attachments Attachment[]
   comments    Comment[]
   activities  Activity[]
   apiTokens   ApiToken[]
@@ -51,6 +55,7 @@ model Workspace {
   memberships Membership[]
   tickets     Ticket[]
   labels      Label[]
+  categories  Category[]
   apiTokens   ApiToken[]
   integrations Integration[]
   /// Run the AI triage workflow on new tickets (needs ANTHROPIC_API_KEY).
@@ -88,11 +93,26 @@ model Ticket {
   workspaceId String
   reporter    User           @relation("Reporter", fields: [reporterId], references: [id])
   reporterId  String
-  assignee    User?          @relation("Assignee", fields: [assigneeId], references: [id])
-  assigneeId  String?
+  assignees   User[]         @relation("TicketAssignees")
+  /// Optional person who signs off on the request. Informational, not a gate.
+  approver    User?          @relation("Approver", fields: [approverId], references: [id])
+  approverId  String?
+  category    Category?      @relation(fields: [categoryId], references: [id])
+  categoryId  String?
+  /// SLA deadline: createdAt + the category's SLA hours, fixed at creation.
+  slaDueAt    DateTime?
+  /// When the team committed to start work (set by admins and leads).
+  committedStartAt DateTime?
+  /// First time real work began (status → In progress). Never changed afterwards.
+  workStartedAt    DateTime?
+  resolvedAt       DateTime?
+  isBlocked     Boolean   @default(false)
+  blockedReason String?
+  blockedUntil  DateTime?
   labels      Label[]
   comments    Comment[]
   activities  Activity[]
+  attachments Attachment[]
 
   @@unique([workspaceId, number])
   @@index([workspaceId, status])
@@ -166,4 +186,32 @@ model Integration {
   workspaceId  String
 
   @@unique([workspaceId, type])
+}
+
+/// A request type with its own SLA (e.g. "Access request", 24h).
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slaHours    Int       @default(24)
+  active      Boolean   @default(true)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+  tickets     Ticket[]
+
+  @@unique([workspaceId, name])
+}
+
+/// Image or PDF attached to a ticket. Stored in the database (max 2 MB) so
+/// Triago needs no separate file storage.
+model Attachment {
+  id          String   @id @default(cuid())
+  filename    String
+  contentType String
+  size        Int
+  data        Bytes
+  createdAt   DateTime @default(now())
+  ticket      Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId    String
+  uploader    User     @relation(fields: [uploaderId], references: [id])
+  uploaderId  String
 }

@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { DEFAULT_CATEGORIES } from "./tickets";
 
 function slugify(name: string) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "workspace";
@@ -20,7 +21,13 @@ export function createUserWithWorkspace(input: {
       memberships: {
         create: {
           role: "ADMIN",
-          workspace: { create: { name: workspaceName, slug: slugify(workspaceName) } },
+          workspace: {
+            create: {
+              name: workspaceName,
+              slug: slugify(workspaceName),
+              categories: { create: DEFAULT_CATEGORIES.map((c) => ({ ...c })) },
+            },
+          },
         },
       },
     },
