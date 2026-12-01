@@ -8,6 +8,7 @@ Triago is a lightweight help desk and issue tracker for small teams. It's simple
 
 ## Features
 
+- Email and password sign-in (Auth.js) with hashed passwords
 - Workspaces with roles (admin, agent, requester)
 - Tickets with per-workspace numbers, status, priority, labels and assignees
 - Comments and an append-only activity log
@@ -16,7 +17,7 @@ Triago is a lightweight help desk and issue tracker for small teams. It's simple
 
 ## Tech stack
 
-Next.js (App Router, Server Actions) · TypeScript · PostgreSQL · Prisma · Tailwind CSS · Zod
+Next.js (App Router, Server Actions) · TypeScript · PostgreSQL · Prisma · Auth.js · Tailwind CSS · Zod
 
 ## Getting started
 
@@ -33,7 +34,9 @@ npm run db:seed      # demo workspace, users and tickets
 npm run dev
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000 and sign in with the demo account **admin@triago.dev** / **triago-demo**, or create your own account (it gets its own workspace).
+
+Before deploying anywhere, set `AUTH_SECRET` to a random value (`npx auth secret`).
 
 ## Scripts
 
@@ -50,7 +53,8 @@ Then open http://localhost:3000.
 ## Roadmap
 
 - [x] Ticket CRUD, comments, activity log
-- [ ] Authentication (Auth.js) and workspace invites
+- [x] Authentication (Auth.js, email + password)
+- [ ] Workspace invites and OAuth sign-in (GitHub, Google)
 - [ ] Assignment, labels and due dates in the UI
 - [ ] Kanban board view
 - [ ] Full-text search

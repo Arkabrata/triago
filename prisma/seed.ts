@@ -1,8 +1,14 @@
 import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+
+// Local demo password for the seeded accounts. Never use in production.
+const DEMO_PASSWORD = "triago-demo";
 
 const prisma = new PrismaClient();
 
 async function main() {
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+
   const workspace = await prisma.workspace.upsert({
     where: { slug: "demo" },
     update: {},
@@ -17,9 +23,10 @@ async function main() {
     ].map(({ role, ...u }) =>
       prisma.user.upsert({
         where: { email: u.email },
-        update: {},
+        update: { passwordHash },
         create: {
           ...u,
+          passwordHash,
           memberships: { create: { role, workspaceId: workspace.id } },
         },
       }),
@@ -66,7 +73,7 @@ async function main() {
     }
   }
 
-  console.log("Seeded demo workspace.");
+  console.log(`Seeded demo workspace. Sign in as admin@triago.dev / ${DEMO_PASSWORD}`);
 }
 
 main()

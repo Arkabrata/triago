@@ -1,16 +1,23 @@
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
 import { db } from "./db";
 
 /**
- * Temporary stand-in for authentication: returns the seeded demo admin
- * and workspace. Replace with real auth (e.g. Auth.js) in the next milestone.
+ * Returns the signed-in user and their workspace.
+ * Redirects to /login when there is no valid session, so every page and
+ * server action that calls this is protected.
  */
 export async function getCurrentContext() {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) redirect("/login");
+
   const membership = await db.membership.findFirst({
-    where: { workspace: { slug: "demo" }, role: "ADMIN" },
+    where: { userId },
     include: { user: true, workspace: true },
+    orderBy: { workspace: { createdAt: "asc" } },
   });
-  if (!membership) {
-    throw new Error("Demo workspace not found. Run `npm run db:seed`.");
-  }
+  if (!membership) redirect("/login");
+
   return { user: membership.user, workspace: membership.workspace, role: membership.role };
 }

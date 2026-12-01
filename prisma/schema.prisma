@@ -32,6 +32,7 @@ model User {
   id          String       @id @default(cuid())
   email       String       @unique
   name        String
+  passwordHash String?
   createdAt   DateTime     @default(now())
   memberships Membership[]
   reported    Ticket[]     @relation("Reporter")
@@ -43,6 +44,7 @@ model User {
 model Workspace {
   id          String       @id @default(cuid())
   name        String
+  passwordHash String?
   slug        String       @unique
   createdAt   DateTime     @default(now())
   memberships Membership[]
@@ -88,6 +90,7 @@ model Ticket {
 model Label {
   id          String    @id @default(cuid())
   name        String
+  passwordHash String?
   color       String    @default("#64748b")
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   workspaceId String
