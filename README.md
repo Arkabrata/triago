@@ -84,7 +84,7 @@ Most helpdesks are either heavy enterprise suites or bare issue trackers. **Tria
 - Skills, workload, **leave** and a monthly team calendar
 - Notifications in-app, by email and by **browser push**
 
-<p align="center"><img src="docs/screenshots/team-light.png" alt="Team roster with skills, workload and a leave calendar"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/team-dark.png"><img src="docs/screenshots/team-light.png" alt="Team roster with skills, workload and a leave calendar"></picture></p>
 
 ### 📱 Feels native on your phone
 
