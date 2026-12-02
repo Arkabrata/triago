@@ -83,7 +83,46 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Roster &amp; workload</h2>
-        <div className="ios-card overflow-x-auto">
+        {/* Phones: one card per person instead of a wide table. */}
+        <ul className="ios-card ios-list overflow-hidden md:hidden">
+          {load.map(({ m, tickets, tasks, points, awayToday }) => (
+            <li key={m.id} className="space-y-2 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium">{m.user.name}</p>
+                  <p className="truncate text-xs text-muted">
+                    {[roleLabel[m.role], m.title, m.department?.name].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                {awayToday && (
+                  <span className="shrink-0 rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-700 dark:text-sky-300">
+                    on leave until {awayToday.endDate.toISOString().slice(5, 10)}
+                  </span>
+                )}
+              </div>
+              {m.skills.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {m.skills.map((s) => (
+                    <span key={s} className="rounded-full bg-accent/10 px-2 text-xs text-accent">{s}</span>
+                  ))}
+                </div>
+              )}
+              <dl className="grid grid-cols-3 gap-2 text-center">
+                {[
+                  ["Tickets", tickets],
+                  ["Tasks", tasks],
+                  ["Points", points],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl bg-surface-2 py-1.5">
+                    <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+                    <dt className="text-[11px] text-muted">{label}</dt>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div className="ios-card hidden overflow-x-auto md:block">
           <table className="w-full text-left text-sm">
             <thead className="bg-black/[0.03] dark:bg-white/[0.04]">
               <tr>
@@ -111,7 +150,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                   <td className="px-3 py-2">
                     <div className="flex flex-wrap gap-1">
                       {m.skills.map((s) => (
-                        <span key={s} className="rounded bg-indigo-500/10 px-1.5 text-xs text-indigo-700 dark:text-indigo-300">{s}</span>
+                        <span key={s} className="rounded-full bg-accent/10 px-2 text-xs text-accent">{s}</span>
                       ))}
                     </div>
                   </td>

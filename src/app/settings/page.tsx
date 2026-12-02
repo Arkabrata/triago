@@ -109,20 +109,17 @@ export default async function SettingsPage() {
         </div>
         <div className={card}>
           {categories.map((c) => (
-            <div key={c.id} className={`flex flex-wrap items-center gap-2 ${c.active ? "" : "opacity-50"}`}>
+            <div key={c.id} className={c.active ? "" : "opacity-50"}>
               {isAdmin ? (
-                <div className="min-w-0 flex-1">
-                  <CategoryRow action={saveCategory} category={c} />
-                </div>
+                <CategoryRow
+                  action={saveCategory}
+                  category={c}
+                  toggle={{ action: toggleCategory.bind(null, c.id), label: c.active ? "Hide" : "Show" }}
+                />
               ) : (
-                <span className="flex-1">
+                <span>
                   {c.name} · {c.slaHours}h
                 </span>
-              )}
-              {isAdmin && (
-                <form action={toggleCategory.bind(null, c.id)}>
-                  <button className="text-sm underline opacity-80">{c.active ? "Hide" : "Show"}</button>
-                </form>
               )}
             </div>
           ))}

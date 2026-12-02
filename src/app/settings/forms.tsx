@@ -123,16 +123,27 @@ export function AnthropicKeyForm({ action, hasKey }: { action: Action; hasKey: b
 export function CategoryRow({
   action,
   category,
+  toggle,
 }: {
   action: Action;
   category?: { id: string; name: string; slaHours: number };
+  /** Optional Hide/Show button, submitted with its own server action. */
+  toggle?: { action: () => Promise<void>; label: string };
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   return (
     <div>
-      <form action={formAction} className="flex items-center gap-2">
+      {/* Phones: name on its own line, controls below. Wider screens: one row. */}
+      <form action={formAction} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
         {category && <input type="hidden" name="id" value={category.id} />}
-        <input name="name" defaultValue={category?.name} placeholder="New category" required className={input} aria-label="Category name" />
+        <input
+          name="name"
+          defaultValue={category?.name}
+          placeholder="New category"
+          required
+          className="field w-full min-w-0 basis-full sm:flex-1 sm:basis-auto"
+          aria-label="Category name"
+        />
         <input
           name="slaHours"
           type="number"
@@ -142,8 +153,16 @@ export function CategoryRow({
           className="field w-24 shrink-0"
           aria-label="SLA hours"
         />
-        <span className="text-xs opacity-60">h</span>
-        <button disabled={pending} className={secondary}>{category ? "Save" : "Add"}</button>
+        <span className="text-xs opacity-60">hours</span>
+        <button disabled={pending} className={`${secondary} ml-auto sm:ml-0`}>{category ? "Save" : "Add"}</button>
+        {toggle ? (
+          <button formAction={toggle.action} formNoValidate className="px-1 text-sm text-accent">
+            {toggle.label}
+          </button>
+        ) : (
+          // Same width as "Hide", so the hours boxes line up on wide screens.
+          <span aria-hidden className="invisible hidden px-1 text-sm sm:inline">Hide</span>
+        )}
       </form>
       <Feedback state={state} />
     </div>
