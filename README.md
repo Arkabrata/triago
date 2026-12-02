@@ -95,9 +95,9 @@ An iOS-inspired interface with a translucent header, a bottom tab bar, grouped c
   &nbsp;
   <img src="docs/screenshots/mobile-board-light.png" alt="Kanban board on a phone" width="24%">
   &nbsp;
-  <img src="docs/screenshots/mobile-ticket-dark.png" alt="Ticket detail on a phone in dark mode" width="24%">
+  <img src="docs/screenshots/mobile-team-dark.png" alt="Team roster cards with workload on a phone in dark mode" width="24%">
   &nbsp;
-  <img src="docs/screenshots/mobile-tickets-dark.png" alt="Ticket list on a phone in dark mode" width="24%">
+  <img src="docs/screenshots/mobile-ticket-dark.png" alt="Ticket detail on a phone in dark mode" width="24%">
 </p>
 
 ## ✦ The AI triage agent
